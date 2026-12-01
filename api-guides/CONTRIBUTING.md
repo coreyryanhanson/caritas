@@ -112,6 +112,29 @@ value ever appears in
 `result.url`, `details.params`, the 401 body, or `details.headers` (names +
 redaction on every surfaced channel).
 
+## Declaring a download op
+
+An endpoint that returns a byte stream (a file, not JSON data) is declared
+with `download: true` on a `restGet` op — never the legacy
+`accept: text` + `parse: { format: text }` idiom, which mangles binary.
+
+- The op skips `parse` / `transform` / `errorPath` by declaration; declaring
+  any of them alongside `download` is a parse error.
+- The **caller** chooses the destination: `saveTo: <path>` per call is
+  required (there is no default location — a download without it is refused
+  before dispatch). `saveTo` is executor vocabulary; it never appears in
+  `params`.
+- Leave `accept` unset unless the endpoint requires a specific media type;
+  the parser substitutes `*/*` for a download op with no authored `accept`.
+
+Test it through the harness's `opts` seam:
+`createResolveOpFn(domain)(guidesDir, opName, params, { saveTo: dest })`.
+Live-tier assertions check the returned `file` metadata (`path`, `bytes`,
+`contentType`) and ideally verify the bytes against a provider integrity
+field such as a checksum — see `internet-archive/endpoint-coverage.test.ts`.
+A bare-CI pin for the destination refusal lives in
+`__tests__/download-destination.test.ts`.
+
 ## Test harness: shared plumbing, per-file assertions
 
 The `boletin-oficial-del-estado` recipe-setup pattern is reusable verbatim. Import the

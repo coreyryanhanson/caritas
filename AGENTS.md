@@ -121,6 +121,10 @@ and the per-op assertions (these encode domain shape).
 - **Recipe fields that matter:** `apiHost`, `auth.kind` ∈ {none, static-key},
   op `via` ∈ {restGet, paginate}, op `path` must start with `/`. These are
   asserted by `all-guides-parse.test.ts`.
+- **Download ops:** `download: true` on a `restGet` op declares a byte
+  endpoint; the caller then passes `saveTo: <path>` per call (executor
+  vocabulary, never a param) and gets file metadata instead of data. See
+  CONTRIBUTING.md's download section.
 
 ## Drafting an endpoint-coverage plan
 
