@@ -13,7 +13,7 @@ auth:
 responseShape:
   format: json
   charset: utf-8
-verified: "2026-07-18"
+verified: "2026-12-01"
 docs: https://archive.org/developers/metadata.html
 operations:
   - name: getItemMetadata
