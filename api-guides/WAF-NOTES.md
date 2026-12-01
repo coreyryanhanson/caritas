@@ -103,7 +103,7 @@ exists so implementers know what to expect.
 
 ### `www.googleapis.com` (Drive API)
 
-- **Observed:** 2026-12-01 during the `google-drive-v3` rollout
+- **Observed:** 2026-12-01 during the `google-drive` rollout
 - **Symptom:** after ~60 serial resolve-op executions in under a minute
   (a comment-discovery walk), every Drive call — including ones that had
   succeeded minutes earlier with identical params — answered
@@ -121,7 +121,7 @@ exists so implementers know what to expect.
 - **Workaround:** pace serial calls (~1 s between ops); on a burst of
   these 403s, wait a few minutes rather than retrying — hammering
   extends it.
-- **Risk to integration tests:** real — the gdrive live sweep paces
+- **Risk to integration tests:** real — the google-drive live sweep paces
   every call (per-file wrapper) and keeps the per-test call count low;
   discovery walks are bounded.
 

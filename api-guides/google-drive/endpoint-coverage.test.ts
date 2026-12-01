@@ -34,8 +34,8 @@ import {
 	withTempDirs,
 } from "../_shared/test-harness.js";
 
-const DIR = "google-drive-v3";
-const DOMAIN = "gdrive";
+const DIR = "google-drive";
+const DOMAIN = "google-drive";
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -163,10 +163,10 @@ describe("Google Drive v3 live integration smoke", () => {
 				"pi-lean-host/core/guide-catalog.js"
 			);
 			const loaded = loadApiGuidesFromDir(guidesDir);
-			expect(Object.keys(loaded.guides)).toContain("google-drive-v3");
+			expect(Object.keys(loaded.guides)).toContain("google-drive");
 			expect(loaded.malformed).toHaveLength(0);
 
-			const guide = loaded.guides["google-drive-v3"]!;
+			const guide = loaded.guides["google-drive"]!;
 			expect(guide.apiHost).toBe("https://www.googleapis.com/drive/v3");
 			expect(guide.auth.kind).toBe("oauth2");
 			// Mint-time refresh-token availability — dropping these makes the

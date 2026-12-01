@@ -126,6 +126,12 @@ with `download: true` on a `restGet` op — never the legacy
   `params`.
 - Leave `accept` unset unless the endpoint requires a specific media type;
   the parser substitutes `*/*` for a download op with no authored `accept`.
+- The **parent directory of `saveTo` must already exist** — a missing parent
+  is refused before dispatch (a `HelperError` naming the path), so create
+  `./out/` before asking for `saveTo: ./out/x.zip`.
+- A successful download **replaces** an existing destination atomically
+  (write to a unique `.part` temp file, then rename) — last writer wins;
+  there is no collision suffix or merge.
 
 Test it through the harness's `opts` seam:
 `createResolveOpFn(domain)(guidesDir, opName, params, { saveTo: dest })`.

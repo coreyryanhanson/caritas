@@ -58,11 +58,11 @@ it("createFetchOp refuses ops of an oauth2 guide", async () => {
 	const guidesDir = mkdtempSync(join(tmpdir(), "fetchop-guard-"));
 	try {
 		cpSync(
-			join(REPO_API_GUIDES, "google-drive-v3"),
-			join(guidesDir, "google-drive-v3"),
+			join(REPO_API_GUIDES, "google-drive"),
+			join(guidesDir, "google-drive"),
 			{ recursive: true },
 		);
-		const fetchOp = createFetchOp("gdrive");
+		const fetchOp = createFetchOp("google-drive");
 		await expect(fetchOp(guidesDir, "aboutGet", {})).rejects.toThrow(
 			/createResolveOpFn/,
 		);

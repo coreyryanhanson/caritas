@@ -65,23 +65,25 @@ your own pi-lean-host guides directory. Nothing in this repo auto-executes.
 ### Domains covered
 
 ```text
-arxiv                         federal-register              mastodon                      twitch-user
-boletin-oficial-del-estado    frost-server-sensorthings     musicbrainz                   usgs-earthquake
-coingecko                     gbif                          open-food-facts               wayback-availability
-data-gov                      github                        open-library                  wayback-cdx-server
-datos-gob-es                  gitlab                        pubmed-e-utilities            wikidata
-deutsche-nationalbibliothek   inaturalist                   stripe                        wikimedia-action
-ecb-data-portal               internet-archive              telegram-bot-api              wikipedia-rest
-etherscan                     library-of-congress           twitch                        world-bank-indicators
+arxiv                         frost-server-sensorthings     musicbrainz                   usgs-earthquake
+boletin-oficial-del-estado    gbif                          open-food-facts               wayback-availability
+coingecko                     github                        open-library                  wayback-cdx-server
+data-gov                      gitlab                        pubmed-e-utilities            wikidata
+datos-gob-es                  google-drive                  stripe                        wikimedia-action
+deutsche-nationalbibliothek   inaturalist                   telegram-bot-api              wikipedia-rest
+ecb-data-portal               internet-archive              twitch                        world-bank-indicators
+etherscan                     library-of-congress           twitch-user
+federal-register              mastodon
 ```
 
 Each folder is named `slug(shortName)` — the guide's `shortName` lowercased
 with non-alphanumeric runs replaced by `-` (pi-lean-host 0.4.0 identity rule;
-a divergent folder routes the guide to malformed). The spread covers both
-**no-auth** APIs and **keyed** APIs (`auth.kind: static-key`) — the latter
-exercising header refs, query refs (`?key=`), and the required/optional
-split. `boletin-oficial-del-estado` is the reference template for no-auth guides; `github`,
-`coingecko`, and `etherscan` are the keyed references.
+a divergent folder routes the guide to malformed). The spread covers
+**no-auth** APIs, **keyed** APIs (`auth.kind: static-key`) and **oauth2**
+(`authorization_code` with refresh tokens). `boletin-oficial-del-estado` is
+the reference template for no-auth guides; `github`,
+`coingecko`, and `etherscan` are the keyed references; `google-drive` is
+the oauth2 reference.
 
 ---
 

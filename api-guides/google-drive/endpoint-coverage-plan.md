@@ -7,12 +7,12 @@
 > - About SDK guide: <https://developers.google.com/workspace/drive/api/guides/about-sdk>
 >
 > Verified live on 2026-12-01 (probe-op / resolve-op pipeline, OAuth2
-> `authorization_code` slot under domain `gdrive`, read-only scopes).
+> `authorization_code` slot under domain `google-drive`, read-only scopes).
 
 ## Provenance
 
 The recipe was ported from the pre-download tentative guide
-(`~/.pi/agent/pi-lean-host/api-guides/google-drive-v3`, live-verified
+(`~/.pi/agent/pi-lean-host/api-guides/google-drive`, live-verified
 2026-11-24) and reshaped against the host `google-drive` download-axis
 fixture (the authoring template from the host's download design, now at
 `backlog/pi-lean-host/api-byte-download-range-executor.md` in the
@@ -116,8 +116,8 @@ read-only posture.
   self-healed through a lazy refresh during the burst. The live test
   sweep therefore **paces** its calls (~1 s) — the per-file wrapper is
   the sanctioned place for that.
-- **Token slot.** `authorization_code` under store domain `gdrive`
-  (`~/.pi/agent/pi-lean-host/oauth/gdrive.json`), refresh token present
+- **Token slot.** `authorization_code` under store domain `google-drive`
+  (`~/.pi/agent/pi-lean-host/oauth/google-drive.json`), refresh token present
   (minted with `access_type=offline`). The minted slot also carries
   `drive.metadata.readonly` from the earlier grant; the guide has since
   dropped that scope as redundant (drive.readonly covers every op), so
@@ -158,7 +158,7 @@ runtime from the account itself:
 
 ## Live-run status (2026-12-01)
 
-`npm run test:integration -- api-guides/google-drive-v3/endpoint-coverage.test.ts`:
+`npm run test:integration -- api-guides/google-drive/endpoint-coverage.test.ts`:
 **13 passed, 1 skipped** (the comment-fixture walk — the verification
 account's first page carries no commented file). The skip path was
 exercised; the comment-op assertions themselves await an account with

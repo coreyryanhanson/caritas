@@ -1,10 +1,17 @@
 ---
 kind: api
-domains: [gdrive]
+domains:
+  # domains[0] is the store namespace (secrets/ and oauth/ <domain>.json).
+  # A per-API alias keeps each Google guide's OAuth slot isolated — the slot
+  # key is (grant, tokenUrl), which ignores scopes, so a shared
+  # googleapis.com domain would clobber tokens across Drive/Sheets/Gmail.
+  - google-drive
+  # Discovery aliases: what a person types. Precedent: twitch → twitch.tv.
+  - drive.google.com
 organization: googleapis.com
 description: Google Drive API v3 — read-only listing, metadata and byte downloads (alt=media, Workspace export) for files, comments, permissions, revisions, changes, shared drives and apps.
 icon: 📂
-shortName: google-drive-v3
+shortName: google-drive
 apiHost: https://www.googleapis.com/drive/v3
 docs: https://developers.google.com/workspace/drive/api/reference/rest/v3
 gatherAllMax: 20000
@@ -426,8 +433,8 @@ verified: "2026-12-01"
   drive.apps.readonly). drive.readonly covers every read op in this guide
   (metadata, content downloads, comments, permissions, revisions, changes,
   about); drive.apps.readonly is required only by apps.list. Token store
-  slot keyed under domain `gdrive` (tokenUrl
-  https://oauth2.googleapis.com/token); mint/refresh via `/api oauth gdrive`.
+  slot keyed under domain `google-drive` (tokenUrl
+  https://oauth2.googleapis.com/token); mint/refresh via `/api oauth google-drive`.
 - All list endpoints return `{kind, etag, items-under-a-resource-named-key,
   nextPageToken}` — the collection key matches the resource (`files`,
   `changes`, `comments`, `replies`, `permissions`, `revisions`,

@@ -94,6 +94,8 @@ and the per-op assertions (these encode domain shape).
 - **Keyed (`auth.kind: static-key`) templates:** `github` (optional
   header), `coingecko` (required header), `etherscan` (required
   `?key=` query).
+- **Oauth2 (`auth.kind: oauth2`) template:** `google-drive`
+  (`authorization_code` grant with refresh tokens).
 - **Folder identity (0.4.0):** each guide lives in `api-guides/<slug(shortName)>/`
   — the folder name must equal `slug(shortName)` (lowercase, non-alphanumeric
   runs replaced by `-`). A divergent folder routes the guide to malformed and
@@ -117,8 +119,9 @@ and the per-op assertions (these encode domain shape).
   provisioned in `~/.pi/agent/pi-lean-host/secrets/<domain>.json` via
   `/api secrets` and injected at fetch time. The parser enforces every auth
   rule with a `fix:` hint — a bad guide fails at **parse time**, not fetch
-  time. `auth.kind: oauth2` is rejected ("not yet implemented").
-- **Recipe fields that matter:** `apiHost`, `auth.kind` ∈ {none, static-key},
+  time.
+- **Recipe fields that matter:** `apiHost`,
+  `auth.kind` ∈ {none, static-key, oauth2},
   op `via` ∈ {restGet, paginate}, op `path` must start with `/`. These are
   asserted by `all-guides-parse.test.ts`.
 - **Download ops:** `download: true` on a `restGet` op declares a byte
