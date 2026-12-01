@@ -14,7 +14,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
 	createResolveOpFn,
 	itWhen,
 	withTempDirs,
@@ -23,17 +22,11 @@ import {
 const DIR = "internet-archive";
 const DOMAIN = "archive.org";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper) ──
+// ── Per-recipe fetch helper ─────────────────────────────────────────
 
-const fetchOp = createFetchOp(DOMAIN);
-
-/**
- * Download-arm calls ride the canonical resolve-op pipeline (the keyed-guide
- * seam) with the shared harness's download options — `saveTo` is executor
- * vocabulary (`RestGetOptions`), never a param, so it can't go through
- * `createFetchOp`.
- */
-const fetchDownload = createResolveOpFn(DOMAIN);
+// Every op rides the canonical resolve-op pipeline; download calls pass
+// `saveTo` as executor vocabulary (`RestGetOptions`), never a param.
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // ═══════════════════════════════════════════════════════════════════
 // Parsing baseline
@@ -176,7 +169,7 @@ describe("Internet Archive Group C — file downloads", () => {
 			const destDir = mkdtempSync(join(tmpdir(), "ia-download-"));
 			const dest = join(destDir, "globe_west_540.jpg");
 			try {
-				const result = (await fetchDownload(
+				const result = (await fetchOp(
 					guidesDir,
 					"downloadItemFile",
 					{ identifier: "nasa", fileName: "globe_west_540.jpg" },
@@ -206,7 +199,7 @@ describe("Internet Archive Group C — file downloads", () => {
 			try {
 				// The redirector 302s even for missing files; the final datanode
 				// hop answers 404 — checkResponseStatus must name it.
-				const err = (await fetchDownload(
+				const err = (await fetchOp(
 					guidesDir,
 					"downloadItemFile",
 					{ identifier: "nasa", fileName: "nonexistent-file-xyz.jpg" },
