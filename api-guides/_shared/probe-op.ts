@@ -48,11 +48,17 @@ async function main(): Promise<void> {
 	if (!domain || !operation) {
 		console.log(
 			"usage: npx tsx api-guides/_shared/probe-op.ts <domain> <operation> " +
-				"[--params '{\"k\":v}'] [--gatherAll]",
+				"[--params '{\"k\":v}'] [--gatherAll] [--saveTo <path>]",
 		);
 		process.exit(1);
 	}
 	const gatherAll = args.includes("--gatherAll");
+	const saveToIdx = args.indexOf("--saveTo");
+	const saveTo = saveToIdx !== -1 ? args[saveToIdx + 1] : undefined;
+	if (saveToIdx !== -1 && !saveTo) {
+		console.log("--saveTo requires a path argument");
+		process.exit(1);
+	}
 	let params: Record<string, unknown> = {};
 	const pi = args.indexOf("--params");
 	if (pi !== -1 && args[pi + 1]) {
@@ -84,10 +90,19 @@ async function main(): Promise<void> {
 	}
 
 	console.log(`🔬 ${domain} › ${operation} · ${guide.apiHost}${op.path}`);
+	// saveTo is executor vocabulary for download-class calls; the paginate
+	// executor has no single body to save and would silently ignore it.
+	if (saveTo !== undefined && op.via === "paginate") {
+		console.log(
+			`--saveTo applies to download-class restGet ops; '${operation}' is a paginate op`,
+		);
+		process.exit(1);
+	}
 	try {
 		const outcome = await resolveOpForExecution(guide, op, hit.dirName, {
 			userParams: params,
 			gatherAll,
+			saveTo,
 		});
 		if (!outcome.ok) {
 			const reason =
@@ -112,9 +127,17 @@ async function main(): Promise<void> {
 			const r = outcome.result;
 			console.log(`  via: ${outcome.via}`);
 			console.log(`  url: ${r.url}`);
+			if (r.finalUrl) console.log(`  finalUrl: ${r.finalUrl}`);
 			if (r.transformWarning)
 				console.log(`  ⚠ transform: ${r.transformWarning}`);
-			console.log(`  data: ${trunc(JSON.stringify(r.data, null, 2), 2000)}`);
+			if (r.downloadWarning) console.log(`  ⚠ download: ${r.downloadWarning}`);
+			if (r.file) {
+				console.log(
+					`  📥 wrote ${r.file.bytes} bytes → ${r.file.path} (${r.file.contentType})`,
+				);
+			} else {
+				console.log(`  data: ${trunc(JSON.stringify(r.data, null, 2), 2000)}`);
+			}
 		}
 	} catch (err) {
 		console.log(

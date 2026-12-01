@@ -65,6 +65,9 @@ function copyDomains(guidesDir: string, ...domains: string[]): void {
 }
 
 export interface TempDirs {
+	/** Temp guides dir for the fetch/resolve helpers. Vitest's test context
+	 *  is the withTempDirs body's SECOND argument (see its JSDoc), not a
+	 *  member here. */
 	guidesDir: string;
 }
 
@@ -86,6 +89,7 @@ export function createFetchOp(
 	name: string,
 	params?: Record<string, unknown>,
 ) => Promise<unknown> {
+	let keyedWarned = false;
 	return async (guidesDir, name, params = {}) => {
 		const { restGet, paginate } = await import("pi-lean-host/core/helpers.js");
 		const { setUserGuidesDir, findGuidesByDomain } = await import(
@@ -98,6 +102,24 @@ export function createFetchOp(
 			guide.operations.some((o) => o.name === name),
 		)!;
 		const op = match.guide.operations.find((o) => o.name === name)!;
+		// Auth-kind guard: this is the no-auth bootstrap. An oauth2 guide's
+		// ops always need resolved auth, so dispatching one through here sends
+		// unauthenticated requests that can read like server-side rate
+		// limiting (e.g. Google's 403 ACCESS_DENIED) — fail loudly instead.
+		// Static-key guides keep the warn path: unauthenticated calls are
+		// legal there (gitlab's public endpoints, pubmed's optional key), just
+		// not for their authenticated ops.
+		if (match.guide.auth.kind === "oauth2") {
+			throw new Error(
+				`op ${name} on oauth2 guide ${domain} went through the no-auth createFetchOp bootstrap — use createResolveOpFn (auth resolution happens inside the pipeline)`,
+			);
+		}
+		if (match.guide.auth.kind === "static-key" && !keyedWarned) {
+			keyedWarned = true;
+			console.warn(
+				`⚠ createFetchOp dispatched op ${name} on keyed guide ${domain} unauthenticated — fine for public endpoints, but authenticated ops must resolve auth explicitly or ride createResolveOpFn`,
+			);
+		}
 		// Mirror api-fetch's transform wiring: when the op declares
 		// `transform: true`, load the named `transform` export from the
 		// matched guide's helper.ts and pass it into the executor. Without
