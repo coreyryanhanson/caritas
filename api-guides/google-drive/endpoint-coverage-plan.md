@@ -146,8 +146,10 @@ runtime from the account itself:
 
 - `filesList` (one page, ordered by `quotaBytesUsed`) supplies the
   smallest real file for the md5-verified `filesDownload` and metadata
-  ops; the first `application/vnd.google-apps.document` supplies
-  `filesExport`.
+  ops; a separate lookup for the first
+  `application/vnd.google-apps.document` supplies the revisions/export
+  arms and **skips with a note** when the account has none (a fixture
+  absence, not a drift signal).
 - `permissionsList` / `revisionsList` of that file supply the
   `permissionId` / `revisionId` for the `get` ops; `drivesList` /
   `appsList` supply `driveId` / `appId`.

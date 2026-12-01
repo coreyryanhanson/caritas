@@ -51,15 +51,17 @@ async function fetchOp(
 
 // ── Runtime fixture discovery ───────────────────────────────────────
 
-interface Fixture {
-	smallest: {
-		id: string;
-		name: string;
-		mimeType: string;
-		size: number;
-		md5: string;
-	};
-	doc: { id: string; name: string };
+interface FileFixture {
+	id: string;
+	name: string;
+	mimeType: string;
+	size: number;
+	md5: string;
+}
+
+interface DocFile {
+	id: string;
+	name: string;
 }
 
 type ListedFile = {
@@ -74,11 +76,12 @@ const isListedFile = (f: Record<string, string>): f is ListedFile =>
 	Boolean(f.id && f.name && f.mimeType && f.size && f.md5Checksum);
 
 /**
- * One filesList page ordered by quotaBytesUsed supplies every fixture the
- * sweep needs: the smallest real file (md5/size verified download) and the
- * first Google Docs editors file (export). No hardcoded IDs — drift bait.
+ * No hardcoded IDs — drift bait. Each discoverer serves the test arms that
+ * need exactly that fixture; absence that is the account's shape (no Docs
+ * file) returns null for a per-arm skip, while zero files at all is a
+ * degraded environment worth a hard failure.
  */
-async function discoverFixtures(guidesDir: string): Promise<Fixture> {
+async function discoverFile(guidesDir: string): Promise<FileFixture> {
 	const page = (await fetchOp(guidesDir, "filesList", {
 		pageSize: "50",
 		orderBy: "quotaBytesUsed",
@@ -87,20 +90,25 @@ async function discoverFixtures(guidesDir: string): Promise<Fixture> {
 	const files = page.items.filter(isListedFile);
 	expect(files.length).toBeGreaterThan(0);
 	const first = files[0]!;
+	return {
+		id: first.id,
+		name: first.name,
+		mimeType: first.mimeType,
+		size: Number(first.size),
+		md5: first.md5Checksum,
+	};
+}
+
+/** First Google Docs editors file, or null when the account has none. */
+async function discoverDoc(guidesDir: string): Promise<DocFile | null> {
+	const page = (await fetchOp(guidesDir, "filesList", {
+		pageSize: "50",
+		fields: "files(id,name,mimeType)",
+	})) as { items: Record<string, string>[] };
 	const doc = page.items.find(
 		(f) => f.mimeType === "application/vnd.google-apps.document",
-	)!;
-	expect(doc, "account has at least one Google Docs editors file").toBeTruthy();
-	return {
-		smallest: {
-			id: first.id,
-			name: first.name,
-			mimeType: first.mimeType,
-			size: Number(first.size),
-			md5: first.md5Checksum,
-		},
-		doc: { id: doc.id!, name: doc.name! },
-	};
+	);
+	return doc ? { id: doc.id!, name: doc.name! } : null;
 }
 
 /** First comment-bearing file found in a bounded paced walk, or null. */
@@ -206,13 +214,13 @@ describe("Google Drive v3 Group A — metadata and listing", () => {
 	itWhen(
 		"filesGet returns a metadata record for a listed file",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const fx = await discoverFixtures(guidesDir);
+			const file = await discoverFile(guidesDir);
 			const result = (await fetchOp(guidesDir, "filesGet", {
-				fileId: fx.smallest.id,
+				fileId: file.id,
 				fields: "id,name,mimeType,size,md5Checksum",
 			})) as { data: Record<string, string> };
-			expect(result.data.id).toBe(fx.smallest.id);
-			expect(result.data.name).toBe(fx.smallest.name);
+			expect(result.data.id).toBe(file.id);
+			expect(result.data.name).toBe(file.name);
 			expect(result.data.mimeType).toBeTruthy();
 		}),
 		60_000,
@@ -227,15 +235,15 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 	itWhen(
 		"permissionsList + permissionsGet walk a real permission ID",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const fx = await discoverFixtures(guidesDir);
+			const file = await discoverFile(guidesDir);
 			const list = (await fetchOp(guidesDir, "permissionsList", {
-				fileId: fx.smallest.id,
+				fileId: file.id,
 			})) as { data: { permissions: { id: string }[] } };
 			expect(Array.isArray(list.data.permissions)).toBe(true);
 			const permId = list.data.permissions[0]?.id;
 			expect(permId, "file has at least one permission").toBeTruthy();
 			const one = (await fetchOp(guidesDir, "permissionsGet", {
-				fileId: fx.smallest.id,
+				fileId: file.id,
 				permissionId: permId!,
 			})) as { data: { id: string } };
 			expect(one.data.id).toBe(permId);
@@ -244,17 +252,23 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 	);
 
 	itWhen(
-		"revisionsList + revisionsGet walk a real revision ID",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const fx = await discoverFixtures(guidesDir);
+		"revisionsList + revisionsGet walk a real revision ID (skip when the account has no Docs file)",
+		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+			const doc = await discoverDoc(guidesDir);
+			if (!doc) {
+				ctx?.skip(
+					"no Google Docs editors file in the account's first page — revisions unverifiable",
+				);
+				return;
+			}
 			const list = (await fetchOp(guidesDir, "revisionsList", {
-				fileId: fx.doc.id,
+				fileId: doc.id,
 			})) as { data: { revisions: { id: string }[] } };
 			expect(Array.isArray(list.data.revisions)).toBe(true);
 			expect(list.data.revisions.length).toBeGreaterThan(0);
 			const revId = list.data.revisions[0]!.id;
 			const one = (await fetchOp(guidesDir, "revisionsGet", {
-				fileId: fx.doc.id,
+				fileId: doc.id,
 				revisionId: revId,
 			})) as { data: { id: string } };
 			expect(one.data.id).toBe(revId);
@@ -322,14 +336,14 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 	itWhen(
 		"filesListLabels and approvalsList answer 200 with their (possibly empty) envelopes",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const fx = await discoverFixtures(guidesDir);
+			const file = await discoverFile(guidesDir);
 			const labels = (await fetchOp(guidesDir, "filesListLabels", {
-				fileId: fx.smallest.id,
+				fileId: file.id,
 			})) as { data: { kind: string; labels: unknown[] } };
 			expect(labels.data.kind).toBe("drive#labelList");
 			expect(Array.isArray(labels.data.labels)).toBe(true);
 			const approvals = (await fetchOp(guidesDir, "approvalsList", {
-				fileId: fx.smallest.id,
+				fileId: file.id,
 			})) as { data: { kind: string } };
 			expect(approvals.data.kind).toBe("drive#approvalList");
 		}),
@@ -379,24 +393,24 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 	itWhen(
 		"filesDownload streams the file to saveTo, byte- and md5-verified against the metadata record",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const fx = await discoverFixtures(guidesDir);
+			const file = await discoverFile(guidesDir);
 			await withTempFile("gdrive-download-", "download.bin", async (dest) => {
 				const result = (await fetchOp(
 					guidesDir,
 					"filesDownload",
-					{ fileId: fx.smallest.id },
+					{ fileId: file.id },
 					{ saveTo: dest },
 				)) as { file: { path: string; bytes: number; contentType: string } };
 				expect(result.file).toBeTruthy();
 				expect(result.file.path).toBe(dest);
 				// The provider's own integrity fields, not hardcoded counts.
-				expect(result.file.bytes).toBe(fx.smallest.size);
+				expect(result.file.bytes).toBe(file.size);
 				expect(createHash("md5").update(readFileSync(dest)).digest("hex")).toBe(
-					fx.smallest.md5,
+					file.md5,
 				);
 				// Assert consistency with the metadata record, not a hardcoded
 				// literal, so a different smallest fixture file still passes.
-				expect(result.file.contentType).toBe(fx.smallest.mimeType);
+				expect(result.file.contentType).toBe(file.mimeType);
 			});
 		}),
 		120_000,
@@ -405,9 +419,9 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 	itWhen(
 		"revisionsDownload streams a revision blob to saveTo",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const fx = await discoverFixtures(guidesDir);
+			const file = await discoverFile(guidesDir);
 			const list = (await fetchOp(guidesDir, "revisionsList", {
-				fileId: fx.smallest.id,
+				fileId: file.id,
 			})) as { data: { revisions: { id: string }[] } };
 			expect(list.data.revisions.length).toBeGreaterThan(0);
 			const revId = list.data.revisions[0]!.id;
@@ -415,27 +429,33 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				const result = (await fetchOp(
 					guidesDir,
 					"revisionsDownload",
-					{ fileId: fx.smallest.id, revisionId: revId },
+					{ fileId: file.id, revisionId: revId },
 					{ saveTo: dest },
 				)) as { file: { bytes: number; contentType: string } };
 				// Revision content may legitimately differ from the current blob
 				// (edited file), so assert the stream, not byte equality.
 				expect(result.file.bytes).toBeGreaterThan(0);
-				expect(result.file.contentType).toBe(fx.smallest.mimeType);
+				expect(result.file.contentType).toBe(file.mimeType);
 			});
 		}),
 		120_000,
 	);
 
 	itWhen(
-		"filesExport streams a Google Docs file's export to saveTo",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const fx = await discoverFixtures(guidesDir);
+		"filesExport streams a Google Docs file's export to saveTo (skip when the account has no Docs file)",
+		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+			const doc = await discoverDoc(guidesDir);
+			if (!doc) {
+				ctx?.skip(
+					"no Google Docs editors file in the account's first page — export unverifiable",
+				);
+				return;
+			}
 			await withTempFile("gdrive-export-", "export.txt", async (dest) => {
 				const result = (await fetchOp(
 					guidesDir,
 					"filesExport",
-					{ fileId: fx.doc.id, mimeType: "text/plain" },
+					{ fileId: doc.id, mimeType: "text/plain" },
 					{ saveTo: dest },
 				)) as { file: { path: string; bytes: number; contentType: string } };
 				expect(result.file).toBeTruthy();
