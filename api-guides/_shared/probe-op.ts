@@ -53,11 +53,27 @@ async function main(): Promise<void> {
 		process.exit(1);
 	}
 	const gatherAll = args.includes("--gatherAll");
-	const saveToIdx = args.indexOf("--saveTo");
-	const saveTo = saveToIdx !== -1 ? args[saveToIdx + 1] : undefined;
-	if (saveToIdx !== -1 && !saveTo) {
-		console.log("--saveTo requires a path argument");
-		process.exit(1);
+	// Accept both --saveTo <path> and --saveTo=<path>; reject a missing value
+	// and a following flag (a filesystem destination must never be a flag).
+	let saveTo: string | undefined;
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i]!;
+		if (arg === "--saveTo") {
+			const value = args[i + 1];
+			if (!value || value.startsWith("-")) {
+				console.log("--saveTo requires a path argument");
+				process.exit(1);
+			}
+			saveTo = value;
+			i++;
+		} else if (arg.startsWith("--saveTo=")) {
+			const value = arg.slice("--saveTo=".length);
+			if (!value) {
+				console.log("--saveTo requires a path argument");
+				process.exit(1);
+			}
+			saveTo = value;
+		}
 	}
 	let params: Record<string, unknown> = {};
 	const pi = args.indexOf("--params");
@@ -94,8 +110,14 @@ async function main(): Promise<void> {
 	// executor has no single body to save and would silently ignore it.
 	if (saveTo !== undefined && op.via === "paginate") {
 		console.log(
-			`--saveTo applies to download-class restGet ops; '${operation}' is a paginate op`,
+			`--saveTo cannot be combined with paginated operation '${operation}' — a paginate walk has no single body to save`,
 		);
+		process.exit(1);
+	}
+	// The executor's destination error carries its fix as a separate field;
+	// surface the remedy here where the --saveTo flag is discoverable.
+	if (op.download === true && saveTo === undefined) {
+		console.log(`--saveTo <path> is required for download op '${operation}'`);
 		process.exit(1);
 	}
 	try {

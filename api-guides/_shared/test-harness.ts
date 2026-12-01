@@ -98,9 +98,12 @@ export function createFetchOp(
 		setUserGuidesDir(guidesDir);
 		// Resolve like the real api-fetch tool: every guide claiming `domain`,
 		// then the op by name across all matches (multi-recipe safe).
+		// Explicit throw instead of `!` so a typo'd op name reads as a message,
+		// not a context-free undefined deref (same as createResolveOpFn below).
 		const match = findGuidesByDomain(domain).find(({ guide }) =>
 			guide.operations.some((o) => o.name === name),
-		)!;
+		);
+		if (!match) throw new Error(`op ${name} not found for ${domain}`);
 		const op = match.guide.operations.find((o) => o.name === name)!;
 		// Auth-kind guard: this is the no-auth bootstrap. An oauth2 guide's
 		// ops always need resolved auth, so dispatching one through here sends
