@@ -163,6 +163,12 @@ export function createFetchOp(
  * and executor throw (HTTP >= 400 HelperError) alike — so the live tier's
  * happy path stays single-expression. Callers wanting the failure envelope
  * catch around this helper.
+ *
+ * The optional fourth argument threads download-axis call options into the
+ * executor: `opts.saveTo` is the caller's download destination (executor
+ * vocabulary, never a param), rejected on paginate ops — a paginate walk has
+ * no single body to save. Required on `download: true` ops (the executor
+ * refuses a destination-less download before dispatch).
  */
 export function createResolveOpFn(
 	domain: string,
@@ -189,6 +195,13 @@ export function createResolveOpFn(
 		);
 		if (!match) throw new Error(`op ${name} not found for ${domain}`);
 		const op = match.guide.operations.find((o) => o.name === name)!;
+		// Mirror api-fetch's tool-layer combo rejection: a paginate walk has no
+		// single body to save, so a saveTo here would be silently ignored.
+		if (opts.saveTo !== undefined && op.via === "paginate") {
+			throw new Error(
+				`--saveTo cannot be combined with paginated operation '${name}' — a paginate walk has no single body to save`,
+			);
+		}
 		const res = await resolveOpForExecution(match.guide, op, match.dirName, {
 			userParams: params,
 			// Download-axis call options, threaded to the executor exactly as

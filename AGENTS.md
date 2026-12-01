@@ -22,7 +22,7 @@ guide is a versioned YAML recipe consumed by the `pi-lean-host` framework.
   Red is a **drift signal**, not a gate. Prefer reading the latest
   `integration-results/*.log` over re-running.
 - Probe one op against the live endpoint without writing a test:
-  `npx tsx api-guides/_shared/probe-op.ts <domain> <operation> [--params '{"k":"v"}'] [--gatherAll]`
+  `npx tsx api-guides/_shared/probe-op.ts <domain> <operation> [--params '{"k":"v"}'] [--gatherAll] [--saveTo <path>]`
 
 - `npm run lint` — `biome ci` (lint + format report, exits non-zero on
   findings; no auto-fix). CI gates on this.

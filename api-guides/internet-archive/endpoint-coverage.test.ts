@@ -167,8 +167,11 @@ describe("Internet Archive Group C — file downloads", () => {
 			};
 			const entry = meta.data.files.find(
 				(f) => f.name === "globe_west_540.jpg",
-			)!;
+			);
 			expect(entry).toBeTruthy();
+			// size is optional in the metadata schema — a missing size must fail
+			// as "the record lost its size", not as a NaN byte comparison below.
+			expect(Number.isFinite(Number(entry!.size))).toBe(true);
 
 			const destDir = mkdtempSync(join(tmpdir(), "ia-download-"));
 			const dest = join(destDir, "globe_west_540.jpg");
@@ -183,10 +186,10 @@ describe("Internet Archive Group C — file downloads", () => {
 				};
 				expect(result.file).toBeTruthy();
 				expect(result.file.path).toBe(dest);
-				expect(result.file.bytes).toBe(Number(entry.size));
+				expect(result.file.bytes).toBe(Number(entry!.size));
 				expect(result.file.contentType).toBe("image/jpeg");
 				expect(createHash("md5").update(readFileSync(dest)).digest("hex")).toBe(
-					entry.md5,
+					entry!.md5,
 				);
 			} finally {
 				rmSync(destDir, { recursive: true, force: true });

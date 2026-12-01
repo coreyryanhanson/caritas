@@ -19,9 +19,11 @@
  *
  * Usage:
  *   npx tsx api-guides/_shared/probe-op.ts <domain> <operation> \
- *     [--params '{"owner":"octocat","per_page":30}'] [--gatherAll]
+ *     [--params '{"owner":"octocat","per_page":30}'] [--gatherAll] [--saveTo <path>]
  *
  * `--gatherAll` walks every page (paginate ops only); default is a single page.
+ * `--saveTo` (space or `=` form) writes a download-class response body to the
+ * given path instead of context; required on `download: true` ops.
  */
 
 import { dirname, join } from "node:path";
