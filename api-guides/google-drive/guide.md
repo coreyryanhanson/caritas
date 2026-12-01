@@ -14,6 +14,8 @@ icon: 📂
 shortName: google-drive
 apiHost: https://www.googleapis.com/drive/v3
 docs: https://developers.google.com/workspace/drive/api/reference/rest/v3
+# 20 pages × pageSize 1000 (the API max): shared drives can exceed 10⁵ files,
+# so default walks must be able to drain a real listing.
 gatherAllMax: 20000
 
 auth:
@@ -97,12 +99,9 @@ operations:
       includeItemsFromAllDrives:
         default: true
         description: >
-          Required true whenever driveId is set or corpora is drive/allDrives
-          (the API 403s otherwise). Defaults to true; set false to exclude
-          shared-drive items from a plain My Drive listing. Setting it true
-          REQUIRES supportsAllDrives=true — the API 403s
-          (supportsTeamDrivesRequired) otherwise — which is why this op
-          defaults it to true too.
+          Set false to exclude shared-drive items from a plain My Drive
+          listing. Requires supportsAllDrives=true (both default true —
+          see the shared-drive note below).
       supportsAllDrives:
         default: true
         description: Set true when operating on shared drives (avoids 400).
@@ -285,10 +284,8 @@ operations:
           the corpus but still accessible to the user at request time.
       supportsAllDrives:
         default: true
-        description: >
-          Set true when including shared-drive items. Required true whenever
-          includeItemsFromAllDrives is true (the API 403s
-          supportsTeamDrivesRequired otherwise) — hence the default.
+        description: Shared-drive items; requires supportsAllDrives=true
+          (both default true — see the shared-drive note below).
       fields:
         description: Partial mask, e.g. changes(fileId,file(name,mimeType)),newStartPageToken.
 
@@ -448,10 +445,13 @@ verified: "2026-12-01"
 - Files in shared drives need `supportsAllDrives=true` (and
   `includeItemsFromAllDrives=true` + `corpora=drive` + `driveId` on
   files.list — the enum value is `drive`/`allDrives`, never `allDrive`),
-  else the API returns 400/403 "Invalid Value" style errors. To list a
-  whole shared drive: corpora=drive, driveId=<id>, includeItemsFromAllDrives
-  and supportsAllDrives true. Shared drives are discovered via `drivesList`
-  (their top-level items carry the drive ID as their parent).
+  else the API returns 400/403 "Invalid Value" style errors — specifically,
+  `includeItemsFromAllDrives=true` without `supportsAllDrives=true` 403s
+  `supportsTeamDrivesRequired`, which is why both default to true here. To
+  list a whole shared drive: corpora=drive, driveId=<id>,
+  includeItemsFromAllDrives and supportsAllDrives true. Shared drives are
+  discovered via `drivesList` (their top-level items carry the drive ID as
+  their parent).
 - Google Drive files.list may return a SHORT page (fewer items than
   pageSize) while still carrying a nextPageToken — a single-page result is
   NOT proof the listing is complete. Always use gatherAll for Drive
@@ -481,9 +481,8 @@ verified: "2026-12-01"
   re-poll with the last `nextPageToken`; a response ending with
   `newStartPageToken` (no `nextPageToken`) means the walk is complete and the
   value is the new resume point. Removed items appear with `removed: true`.
-  Like `filesList`, it defaults `supportsAllDrives=true` — with
-  `includeItemsFromAllDrives` on (the default) the API 403s
-  `supportsTeamDrivesRequired` otherwise.
+  Like `filesList`, it defaults `supportsAllDrives=true` (see the
+  shared-drive note above).
 - `appsList` requires the `drive.apps.readonly` scope (held by this token).
 - `filesListLabels` returns Drive labels applied to a file (empty for most
   accounts — labels are a Workspace editions feature). `approvalsList`

@@ -133,9 +133,15 @@ describe("Internet Archive Group B — Search API", () => {
 				q: "test",
 				fl: "identifier,downloads",
 				sort: "downloads desc",
-			})) as { items: unknown[] };
+			})) as { items: { downloads: number }[] };
 			expect(Array.isArray(result.items)).toBe(true);
 			expect(result.items.length).toBeGreaterThan(0);
+			// Non-increasing `downloads` proves the server applied the sort —
+			// an ignored sort param would fail this, not just the length check.
+			const downloads = result.items.map((item) => item.downloads);
+			expect(downloads.every((n, i) => i === 0 || downloads[i - 1]! >= n)).toBe(
+				true,
+			);
 		}),
 		20_000,
 	);

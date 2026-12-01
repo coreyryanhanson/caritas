@@ -150,8 +150,14 @@ temp-dir plumbing from
 - **`withTempDirs(dirName, fn)`** — copies a guide folder (by `slug(shortName)` dir name) into a temp dir
   and runs the real `apiFetch` pipeline against it. Byte-for-byte
   identical across every guide; never touches any API.
+- **`withTempFile(dirName, fileName, fn)`** — like `withTempDirs`, plus a
+  destination path inside the temp dir for a download op's `saveTo`
+  (the file itself is not created — the executor writes it). For use
+  inside a `withTempDirs` body.
 - **`createFetchOp(domain)`** — the generic `fetchOp` bootstrap: load the
   recipe, dispatch on `op.via` (`paginate` → `paginate`, else `restGet`).
+- **`createResolveOpFn(domain)`** — the resolve-op pipeline: keyed guides'
+  live ops, and any download op's `saveTo`, ride this instead.
 - **`itWhen`** — the `HOST_INTEGRATION ? it : it.skip` gate.
 
 `_shared/test-harness.ts` is **peer test plumbing, not framework code**.
@@ -173,7 +179,8 @@ coupling.
   (`restGet` vs `paginate`, `itemsPath`, rate limits) and cannot be
   shared.
 
-A new guide imports `withTempDirs`, `createFetchOp`, and `itWhen` from
+A new guide imports `withTempDirs` (and `withTempFile` for download ops),
+`createFetchOp` or `createResolveOpFn`, and `itWhen` from
 `../_shared/test-harness.js`, then swaps the domain + per-op assertions.
 See `boletin-oficial-del-estado/endpoint-coverage.test.ts` for the reference shape.
 

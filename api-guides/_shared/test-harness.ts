@@ -6,15 +6,17 @@
  * This is the part that is byte-for-byte identical across every guide's
  * tests; it never touches any API.
  *
- * Layer 1.5 — the keyed-guide resolve-op seam: `createResolveOpFn` runs one
+ * Layer 1.5 — the resolve-op seam: `createResolveOpFn` runs one
  * op through the canonical `resolveOpForExecution` pipeline (the exact path
- * api-fetch and /api verify ride), so keyed guides' live tests stop
- * re-implementing the auth-resolution sequence per-file.
+ * api-fetch and /api verify ride), so guides that need resolved auth
+ * (keyed) or download dispatch (`saveTo`) stop re-implementing that
+ * sequence per-file.
  *
  * Layer 2 — the `fetchOp` wrapper + per-op assertions — stays per-file. The
  * wrapper encodes domain-specific shape (delay, 503-retry) and
  * cannot be shared. Auth resolution is not per-file: keyed guides ride the
- * `createResolveOpFn` pipeline above. But the bare bootstrap (load recipe, dispatch on `via`) is
+ * `createResolveOpFn` pipeline above. But the bare bootstrap (load recipe,
+ * dispatch on `via`) is
  * generic and lives here as `createFetchOp`; per-file wrappers compose around it.
  *
  * Not under `core/`: this is peer test plumbing, not framework code. A guide

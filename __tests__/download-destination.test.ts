@@ -2,9 +2,7 @@
  * Bare-CI pin: a download-class op called without `saveTo` is refused
  * before dispatch (no network, no secrets). Exercises the harness's
  * `opts.saveTo` seam against the host's pre-dispatch destination check —
- * the same structured `HelperError` api-fetch surfaces. Also a parse pin:
- * the guide's `download: true` only parses on a host that carries the
- * download axis.
+ * the same structured `HelperError` api-fetch surfaces.
  */
 
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
