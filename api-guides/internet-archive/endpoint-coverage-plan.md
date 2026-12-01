@@ -305,6 +305,57 @@ Shipped 2026-08: 3 ops added (`getItemField`, `getItemFilesSlice`, `searchItems`
 
 Group C (Views API) remains out of scope (different host, beta).
 
+## Implementation notes (rollout #5 — download axis)
+
+Added 2026-12-01: `downloadItemFile` (`GET /download/{identifier}/{fileName}`,
+`via: restGet` + `download: true`) — guide.md now has **5 ops**. This is the
+caritas follow-up step 4 of pi-lean-host's
+`docs/design/api-byte-download.md`, pulled forward to the **plain download
+arm** (the chunked `rangeDownload` executor stays deferred behind its named
+trigger — the probed shape below serves plain GETs fine, so no chunked op is
+declared).
+
+Docs basis (read before authoring, per CONTRIBUTING):
+
+- Items — Archival URLs (<https://archive.org/developers/items.html#archival-urls>):
+  a particular file "can always be downloaded from"
+  `https://archive.org/download/<identifier>/<filename>`; archival URLs
+  redirect to a rotating datanode, and the **archival URL** is the permalink
+  to keep using.
+- Bots, LLMs, and Automated Access (<https://archive.org/developers/bots.html>):
+  descriptive `User-Agent` required (the pi-lean-host transport sends one),
+  honor `429` + `Retry-After`, pace bulk downloads.
+
+Live probes (2026-12-01) confirming the wire shape:
+
+1. `GET /download/nasa/globe_west_540.jpg` → `302` (`Location:` a
+   `dn*.ca.archive.org` datanode) → final `200`, `Content-Type: image/jpeg`,
+   `Content-Length: 66065`, strong nginx ETag, `Accept-Ranges: bytes`, no
+   `Content-Encoding`.
+2. A ranged GET at the datanode answers `206` + `Content-Range` — recorded
+   here as the deferred executor's evidence; not exercised by this guide.
+3. A **missing** file also 302s (redirector does not pre-check) and lands
+   at a final `404` with an nginx HTML body — normal HTTP error handling
+   applies at the final hop.
+4. `fileName` values containing `/` (subdirectories) and spaces round-trip
+   through the framework's `encodeURIComponent` path-template filling
+   (`%2F`, `%20`): probed on
+   `A2Video_The_Budgeting_Simulation.thumbs/The Budgeting Simulation_000001.jpg`
+   — fully-encoded URL returned `200` with the declared size (3554) and
+   `image/jpeg`.
+
+`accept` is deliberately omitted on the op (content type varies per file);
+the parser substitutes `*/*` for download ops. Coverage follows the repo's
+two-file convention: the **live tier** (md5-verified download against the
+metadata record's own `size`/`md5`, plus the redirect-chain 404) lives in
+`endpoint-coverage.test.ts`; download **executor semantics** (the `*/*`
+substitution, the pre-dispatch missing-`saveTo` refusal) are host
+functionality, tested in pi-lean-host's axis suite on the `google-drive`
+fixture — not duplicated here. Download-arm calls ride the canonical
+resolve-op pipeline via `createResolveOpFn`'s `saveTo` option — `saveTo`
+is executor vocabulary (`RestGetOptions`), not a param, so it can't go
+through `createFetchOp`.
+
 ## Files touched
 
 | File | Change |

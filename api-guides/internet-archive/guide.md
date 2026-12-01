@@ -2,7 +2,7 @@
 kind: api
 schemaVersion: 1
 organization: archive.org
-description: Item metadata records and full-corpus Solr search on archive.org.
+description: Item metadata records, full-corpus Solr search, and file downloads from archive.org.
 domains:
   - archive.org
 shortName: Internet Archive
@@ -59,6 +59,16 @@ operations:
         default: json
       sort:
         description: Sort specification, e.g. `downloads desc`, `date asc`.
+
+  - name: downloadItemFile
+    via: restGet
+    path: /download/{identifier}/{fileName}
+    download: true
+    params:
+      identifier:
+        description: The item identifier (e.g. nasa).
+      fileName:
+        description: The file's name within the item, exactly as listed in the metadata `files[]` array (e.g. globe_west_540.jpg). Subdirectory names and spaces are accepted (URL-encoded automatically).
 ---
 # Internet Archive — Item Metadata API (G10: non-list single resource)
 
@@ -112,6 +122,33 @@ number; `start=(page-1)*rows`) and `rows` (page size, default 50).
 `collection:opensource`, `creator:...`), `fl` selects the returned fields
 (comma-separated), and `sort` orders results (e.g. `downloads desc`). All
 take plain key=value form — no helper transform needed.
+
+### `downloadItemFile` — download an item file to disk
+
+`GET /download/{identifier}/{fileName}` is the Internet Archive's documented
+**archival download URL** ([Items — Archival
+URLs](https://archive.org/developers/items.html#archival-urls)): a particular
+file "can always be downloaded from"
+`https://archive.org/download/<identifier>/<filename>`. Declared
+`download: true` — the op returns bytes, not data, and requires a `saveTo`
+destination; the body streams to disk (memory O(chunk), size bounded by
+disk, not RAM).
+
+Wire shape (probed 2026-12-01):
+
+- The archival URL **302-redirects to a rotating datanode**
+  (`ia*.us.archive.org` / `dn*.ca.archive.org`), often across domains. The
+  redirect chain is followed and intermediate bodies drained; the final hop
+  serves `200` with the real `Content-Type`, a `Content-Length`, a strong
+  ETag, and no `Content-Encoding`.
+- `fileName` is the exact `name` from the metadata `files[]` array —
+  subdirectory paths (`item.thumbs/frame_000001.jpg`) and spaces are
+  accepted; the URL is percent-encoded automatically.
+- A missing file follows the same redirect chain to a final `404` (nginx
+  HTML body) — surfaced as a normal HTTP error, no file is written.
+- Archive.org's automated-access policy asks bots to send a descriptive
+  `User-Agent` (the transport sends one) and to pace bulk downloads —
+  serial `downloadItemFile` calls, honor `429` + `Retry-After`.
 
 ## How G10 fires
 

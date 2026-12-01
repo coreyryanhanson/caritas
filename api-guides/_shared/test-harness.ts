@@ -34,7 +34,6 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ApiGuide, Operation } from "pi-lean-host/core/api-guide-types.js";
 import type { TransformFn } from "pi-lean-host/core/local-helpers.js";
 import { it } from "vitest";
 
@@ -146,8 +145,9 @@ export function createResolveOpFn(
 	guidesDir: string,
 	name: string,
 	params?: Record<string, unknown>,
+	opts?: { saveTo?: string },
 ) => Promise<unknown> {
-	return async (guidesDir, name, params = {}) => {
+	return async (guidesDir, name, params = {}, opts = {}) => {
 		const { setUserGuidesDir, findGuidesByDomain } = await import(
 			"pi-lean-host/core/guide-store.js"
 		);
@@ -166,6 +166,10 @@ export function createResolveOpFn(
 		const op = match.guide.operations.find((o) => o.name === name)!;
 		const res = await resolveOpForExecution(match.guide, op, match.dirName, {
 			userParams: params,
+			// Download-axis call options, threaded to the executor exactly as
+			// the api-fetch tool does (saveTo is executor vocabulary, never a
+			// param).
+			saveTo: opts.saveTo,
 			// Never validate a live recipe against a cached body — the module-level
 			// transport cache could otherwise feed this test a ≤60s-stale body
 			// warmed by an earlier test in the same vitest process.
@@ -216,46 +220,5 @@ export function withTempDirs(
 				rmSync(guidesDir, { recursive: true, force: true });
 			}
 		};
-	};
-}
-
-/**
- * Mocked-recipe harness (bare-CI tier). `withTempDirs` above is
- * HOST_INTEGRATION-gated, so mocked-transport tests can't use it — this is
- * its bare-CI twin: copy a real recipe folder into a throwaway guides dir
- * and load it through the real parser, so a wire-form test always
- * exercises the shipped guide.md (the fixture can't drift). Pass the
- * returned `cleanup` to `afterAll`. Global guide-store state
- * (`setUserGuidesDir` + `invalidateCache`) is set per load, matching the
- * `createFetchOp` seam.
- */
-export function setupMockedRecipe(domain: string): {
-	load: (opName: string) => Promise<{ op: Operation; guide: ApiGuide }>;
-	cleanup: () => void;
-} {
-	const guidesDir = mkdtempSync(join(tmpdir(), "pi-host-mocked-recipe-"));
-	copyDomains(guidesDir, domain);
-	return {
-		load: async (opName) => {
-			const { invalidateCache, setUserGuidesDir } = await import(
-				"pi-lean-host/core/guide-store.js"
-			);
-			const { loadApiGuidesFromDir } = await import(
-				"pi-lean-host/core/guide-catalog.js"
-			);
-			setUserGuidesDir(guidesDir);
-			invalidateCache();
-			const loaded = loadApiGuidesFromDir(guidesDir);
-			const guide = loaded.guides[domain];
-			if (!guide) {
-				throw new Error(
-					`recipe not found: ${domain} (${loaded.malformed.length} malformed)`,
-				);
-			}
-			const op = guide.operations.find((o) => o.name === opName);
-			if (!op) throw new Error(`op ${opName} not found in ${domain}`);
-			return { op, guide };
-		},
-		cleanup: () => rmSync(guidesDir, { recursive: true, force: true }),
 	};
 }
