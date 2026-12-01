@@ -16,7 +16,7 @@ auth:
 responseShape:
   format: json
   charset: utf-8
-verified: "2026-08-15"
+verified: "2026-12-01"
 docs: https://docs.github.com/en/rest
 operations:
   - name: searchRepos

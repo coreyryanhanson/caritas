@@ -115,8 +115,8 @@ runtime from the account itself:
 ## Live-run status (2026-12-01)
 
 `npm run test:integration -- api-guides/google-drive/endpoint-coverage.test.ts`:
-**13 passed, 1 skipped** (the comment-fixture walk — the verification
-account's first page carries no commented file). The skip path was
+**14 passed, 1 skipped** (the comment-fixture walk — the verification
+account has no commented files). The skip path was
 exercised; the comment-op assertions themselves await an account with
 comments.
 
