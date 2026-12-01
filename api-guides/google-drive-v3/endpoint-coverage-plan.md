@@ -83,8 +83,9 @@ read-only posture.
 - **`supportsAllDrives` coupling.** `files.list` with
   `includeItemsFromAllDrives=true` and `supportsAllDrives` unset 403s
   (`supportsTeamDrivesRequired`) on this account. The guide defaults
-  `supportsAllDrives: true` on `filesList` so the plain listing works
-  unadorned; `changesList` needs it passed explicitly.
+  `supportsAllDrives: true` on `filesList` and `changesList` (both
+  default `includeItemsFromAllDrives: true`) so plain listings work
+  unadorned.
 - **`trashed` is a legal plain query param** on `files.list` (the
   reference prose says "use the `trashed=false` query parameter");
   live-verified.

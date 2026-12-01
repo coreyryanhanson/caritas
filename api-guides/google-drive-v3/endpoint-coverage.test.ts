@@ -69,7 +69,13 @@ async function fetchDownload(
 // ── Runtime fixture discovery ───────────────────────────────────────
 
 interface Fixture {
-	smallest: { id: string; name: string; size: number; md5: string };
+	smallest: {
+		id: string;
+		name: string;
+		mimeType: string;
+		size: number;
+		md5: string;
+	};
 	doc: { id: string; name: string };
 }
 
@@ -106,6 +112,7 @@ async function discoverFixtures(guidesDir: string): Promise<Fixture> {
 		smallest: {
 			id: first.id,
 			name: first.name,
+			mimeType: first.mimeType,
 			size: Number(first.size),
 			md5: first.md5Checksum,
 		},
@@ -278,7 +285,6 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 			expect(seed.data.startPageToken).toMatch(/^\d+$/);
 			const changes = (await fetchOp(guidesDir, "changesList", {
 				pageToken: seed.data.startPageToken,
-				supportsAllDrives: "true",
 				pageSize: "10",
 			})) as { data: { changes: unknown[]; newStartPageToken: string } };
 			expect(Array.isArray(changes.data.changes)).toBe(true);
@@ -404,10 +410,9 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				expect(createHash("md5").update(readFileSync(dest)).digest("hex")).toBe(
 					fx.smallest.md5,
 				);
-				// Recorded mimeType of the smallest fixture is audio/x-m4a on the
-				// verification account; assert consistency with the record, not a
-				// literal, so a different fixture file still passes.
-				expect(result.file.contentType).toBe("audio/x-m4a");
+				// Assert consistency with the metadata record, not a hardcoded
+				// literal, so a different smallest fixture file still passes.
+				expect(result.file.contentType).toBe(fx.smallest.mimeType);
 			} finally {
 				rmSync(destDir, { recursive: true, force: true });
 			}

@@ -242,7 +242,11 @@ operations:
         default: true
         description: Set true to include shared-drive changes.
       supportsAllDrives:
-        description: Set true when including shared-drive items.
+        default: true
+        description: >
+          Set true when including shared-drive items. Required true whenever
+          includeItemsFromAllDrives is true (the API 403s
+          supportsTeamDrivesRequired otherwise) — hence the default.
       fields:
         description: Partial mask, e.g. changes(fileId,file(name,mimeType)),newStartPageToken.
 
@@ -377,9 +381,10 @@ verified: "2026-12-01"
   via `/api oauth gdrive`.
 - All list endpoints return `{kind, etag, items-under-a-resource-named-key,
   nextPageToken}` — the collection key matches the resource (`files`,
-  `changes`, `comments`, `replies`, `permissions`, `revisions`, `drives`,
-  `apps`). Pagination is opaque `pageToken` cursors: pass `nextPageToken`
-  from the previous response; missing `nextPageToken` means end of list.
+  `changes`, `comments`, `replies`, `permissions`, `revisions`,
+  `drives`; `apps` is the legacy exception, see below). Pagination is
+  opaque `pageToken` cursors: pass `nextPageToken` from the previous
+  response; missing `nextPageToken` means end of list.
 - `fields` masks are load-bearing on Drive: default `files.list` responses
   carry only `id,name,mimeType` per file. Request e.g.
   `fields=files(id,name,mimeType,size,modifiedTime,owners)` for richer rows,
@@ -418,8 +423,9 @@ verified: "2026-12-01"
   re-poll with the last `nextPageToken`; a response ending with
   `newStartPageToken` (no `nextPageToken`) means the walk is complete and the
   value is the new resume point. Removed items appear with `removed: true`.
-  Like `filesList`, it needs `supportsAllDrives=true` (the API 403s
-  `supportsTeamDrivesRequired` otherwise when shared-drive items are included).
+  Like `filesList`, it defaults `supportsAllDrives=true` — with
+  `includeItemsFromAllDrives` on (the default) the API 403s
+  `supportsTeamDrivesRequired` otherwise.
 - `appsList` requires the `drive.apps.readonly` scope (held by this token).
 - `filesListLabels` returns Drive labels applied to a file (empty for most
   accounts — labels are a Workspace editions feature). `approvalsList`
