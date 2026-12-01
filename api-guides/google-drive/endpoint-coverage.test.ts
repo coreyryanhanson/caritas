@@ -18,20 +18,13 @@
  */
 
 import { createHash } from "node:crypto";
-import {
-	existsSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	statSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
 	withTempDirs,
+	withTempFile,
 } from "../_shared/test-harness.js";
 
 const DIR = "google-drive";
@@ -50,17 +43,7 @@ async function fetchOp(
 	guidesDir: string,
 	name: string,
 	params: Record<string, unknown> = {},
-) {
-	await delay(1000);
-	return _resolveOp(guidesDir, name, params);
-}
-
-/** Paced resolve-op fetch with download options (`saveTo`). */
-async function fetchDownload(
-	guidesDir: string,
-	name: string,
-	params: Record<string, unknown>,
-	opts: { saveTo?: string },
+	opts: { saveTo?: string } = {},
 ) {
 	await delay(1000);
 	return _resolveOp(guidesDir, name, params, opts);
@@ -397,10 +380,8 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 		"filesDownload streams the file to saveTo, byte- and md5-verified against the metadata record",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
 			const fx = await discoverFixtures(guidesDir);
-			const destDir = mkdtempSync(join(tmpdir(), "gdrive-download-"));
-			const dest = join(destDir, "download.bin");
-			try {
-				const result = (await fetchDownload(
+			await withTempFile("gdrive-download-", "download.bin", async (dest) => {
+				const result = (await fetchOp(
 					guidesDir,
 					"filesDownload",
 					{ fileId: fx.smallest.id },
@@ -416,9 +397,7 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				// Assert consistency with the metadata record, not a hardcoded
 				// literal, so a different smallest fixture file still passes.
 				expect(result.file.contentType).toBe(fx.smallest.mimeType);
-			} finally {
-				rmSync(destDir, { recursive: true, force: true });
-			}
+			});
 		}),
 		120_000,
 	);
@@ -432,10 +411,8 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 			})) as { data: { revisions: { id: string }[] } };
 			expect(list.data.revisions.length).toBeGreaterThan(0);
 			const revId = list.data.revisions[0]!.id;
-			const destDir = mkdtempSync(join(tmpdir(), "gdrive-revision-"));
-			const dest = join(destDir, "revision.bin");
-			try {
-				const result = (await fetchDownload(
+			await withTempFile("gdrive-revision-", "revision.bin", async (dest) => {
+				const result = (await fetchOp(
 					guidesDir,
 					"revisionsDownload",
 					{ fileId: fx.smallest.id, revisionId: revId },
@@ -445,9 +422,7 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				// (edited file), so assert the stream, not byte equality.
 				expect(result.file.bytes).toBeGreaterThan(0);
 				expect(result.file.contentType).toBe(fx.smallest.mimeType);
-			} finally {
-				rmSync(destDir, { recursive: true, force: true });
-			}
+			});
 		}),
 		120_000,
 	);
@@ -456,10 +431,8 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 		"filesExport streams a Google Docs file's export to saveTo",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
 			const fx = await discoverFixtures(guidesDir);
-			const destDir = mkdtempSync(join(tmpdir(), "gdrive-export-"));
-			const dest = join(destDir, "export.txt");
-			try {
-				const result = (await fetchDownload(
+			await withTempFile("gdrive-export-", "export.txt", async (dest) => {
+				const result = (await fetchOp(
 					guidesDir,
 					"filesExport",
 					{ fileId: fx.doc.id, mimeType: "text/plain" },
@@ -470,9 +443,7 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				expect(result.file.bytes).toBeGreaterThan(0);
 				expect(result.file.bytes).toBe(statSync(dest).size);
 				expect(result.file.contentType).toBe("text/plain");
-			} finally {
-				rmSync(destDir, { recursive: true, force: true });
-			}
+			});
 		}),
 		120_000,
 	);
@@ -480,27 +451,27 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 	itWhen(
 		"filesDownload surfaces a missing file as an HTTP 404 error, not a written file",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const destDir = mkdtempSync(join(tmpdir(), "gdrive-download-404-"));
-			const dest = join(destDir, "missing.bin");
-			try {
-				const err = (await fetchDownload(
-					guidesDir,
-					"filesDownload",
-					{ fileId: "nonexistent-file-id-xyz" },
-					{ saveTo: dest },
-				).catch((e: unknown) => e)) as {
-					name?: string;
-					field?: string;
-					message?: string;
-				};
-				expect(err.name).toBe("HelperError");
-				expect(err.field).toBe("response");
-				expect(err.message).toContain("404");
-				// No file written outside the 2xx window.
-				expect(existsSync(dest)).toBe(false);
-			} finally {
-				rmSync(destDir, { recursive: true, force: true });
-			}
+			await withTempFile(
+				"gdrive-download-404-",
+				"missing.bin",
+				async (dest) => {
+					const err = (await fetchOp(
+						guidesDir,
+						"filesDownload",
+						{ fileId: "nonexistent-file-id-xyz" },
+						{ saveTo: dest },
+					).catch((e: unknown) => e)) as {
+						name?: string;
+						field?: string;
+						message?: string;
+					};
+					expect(err.name).toBe("HelperError");
+					expect(err.field).toBe("response");
+					expect(err.message).toContain("404");
+					// No file written outside the 2xx window.
+					expect(existsSync(dest)).toBe(false);
+				},
+			);
 		}),
 		60_000,
 	);

@@ -260,3 +260,23 @@ export function withTempDirs(
 		};
 	};
 }
+
+/**
+ * Run a test body against a download destination: a throwaway directory plus
+ * a file path inside it (the file itself is not created — the executor writes
+ * it). Tears the directory down when the body settles. For use inside a
+ * `withTempDirs` body, which already gates on HOST_INTEGRATION.
+ */
+export async function withTempFile(
+	prefix: string,
+	fileName: string,
+	fn: (dest: string) => Promise<void>,
+): Promise<void> {
+	const dir = mkdtempSync(join(tmpdir(), prefix));
+	const dest = join(dir, fileName);
+	try {
+		await fn(dest);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}

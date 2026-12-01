@@ -9,14 +9,13 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
 	withTempDirs,
+	withTempFile,
 } from "../_shared/test-harness.js";
 
 const DIR = "internet-archive";
@@ -166,9 +165,7 @@ describe("Internet Archive Group C — file downloads", () => {
 			// as "the record lost its size", not as a NaN byte comparison below.
 			expect(Number.isFinite(Number(entry!.size))).toBe(true);
 
-			const destDir = mkdtempSync(join(tmpdir(), "ia-download-"));
-			const dest = join(destDir, "globe_west_540.jpg");
-			try {
+			await withTempFile("ia-download-", "globe_west_540.jpg", async (dest) => {
 				const result = (await fetchOp(
 					guidesDir,
 					"downloadItemFile",
@@ -184,9 +181,7 @@ describe("Internet Archive Group C — file downloads", () => {
 				expect(createHash("md5").update(readFileSync(dest)).digest("hex")).toBe(
 					entry!.md5,
 				);
-			} finally {
-				rmSync(destDir, { recursive: true, force: true });
-			}
+			});
 		}),
 		60_000,
 	);
@@ -194,9 +189,7 @@ describe("Internet Archive Group C — file downloads", () => {
 	itWhen(
 		"downloadItemFile surfaces a missing file as an HTTP 404 error, not a written file",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const destDir = mkdtempSync(join(tmpdir(), "ia-download-404-"));
-			const dest = join(destDir, "missing.jpg");
-			try {
+			await withTempFile("ia-download-404-", "missing.jpg", async (dest) => {
 				// The redirector 302s even for missing files; the final datanode
 				// hop answers 404 — checkResponseStatus must name it.
 				const err = (await fetchOp(
@@ -214,9 +207,7 @@ describe("Internet Archive Group C — file downloads", () => {
 				expect(err.message).toContain("404");
 				// No file written outside the 2xx window.
 				expect(existsSync(dest)).toBe(false);
-			} finally {
-				rmSync(destDir, { recursive: true, force: true });
-			}
+			});
 		}),
 		20_000,
 	);
