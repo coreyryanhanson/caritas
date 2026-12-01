@@ -9,28 +9,6 @@
 > Verified live on 2026-12-01 (probe-op / resolve-op pipeline, OAuth2
 > `authorization_code` slot under domain `google-drive`, read-only scopes).
 
-## Provenance
-
-The recipe was ported from the pre-download tentative guide
-(`~/.pi/agent/pi-lean-host/api-guides/google-drive`, live-verified
-2026-11-24) and reshaped against the host `google-drive` download-axis
-fixture (the authoring template from the host's download design, now at
-`backlog/pi-lean-host/api-byte-download-range-executor.md` in the
-pi-lean-dimension repo). Changes made at port time:
-
-- `filesDownload` / `filesExport`: `accept: text` + `parse: {format: text}`
-  idiom replaced with **`download: true`** — the ops are download-class,
-  stream to `saveTo`, and omit `accept` (the parser substitutes `*/*`).
-- `auth` gains **`authorizeParams`** (`access_type: offline`,
-  `prompt: consent`) — mint-time refresh-token availability for
-  `authorization_code` (Google issues no refresh token unless the consent
-  asked for one).
-- `filesList` gains a `supportsAllDrives` **default of true** (live
-  finding, below); the non-existent `starMinViewCount` parameter
-  (in the tentative guide, absent from the `files.list` reference) was
-  removed.
-- Dead/unverifiable ops excluded (see Exclusions).
-
 ## Status quo
 
 `guide.md` declares **22 read-only operations** — every `GET` method of
@@ -102,13 +80,11 @@ read-only posture.
 - **Comment/reply methods require `fields`.** `comments.list`,
   `comments.get`, `replies.list`, `replies.get` answer 400 "The 'fields'
   parameter is required for this method" without a mask — the guide
-  defaults `fields` on all four (the tentative guide documented the
-  requirement on two of them but defaulted none).
+  defaults `fields` on all four.
 - **`apps.list` uses the legacy envelope** — its items live under
   `items[]`, not a resource-named key (the guide's notes carry this).
 - **Pre-dispatch destination rule.** A download-class call without
-  `saveTo` fails before dispatch ("Missing download destination") —
-  probe-op confirmed the structured refusal on the live guide.
+  `saveTo` fails before dispatch ("Missing download destination").
 - **Transient Google-side gating.** A burst of ~60 serial resolve-op
   executions triggered 403 `forbidden` "Permission denied on the
   service" for a few minutes (not the documented
@@ -116,28 +92,6 @@ read-only posture.
   self-healed through a lazy refresh during the burst. The live test
   sweep therefore **paces** its calls (~1 s) — the per-file wrapper is
   the sanctioned place for that.
-- **Token slot.** `authorization_code` under store domain `google-drive`
-  (`~/.pi/agent/pi-lean-host/oauth/google-drive.json`), refresh token present
-  (minted with `access_type=offline`). The minted slot also carries
-  `drive.metadata.readonly` from the earlier grant; the guide has since
-  dropped that scope as redundant (drive.readonly covers every op), so
-  future mints request two scopes.
-
-## Review corrections (2026-12-01, validated live)
-
-A doc-vs-discovery review pass (cached docs + live probes) corrected:
-`approvalsList` (invented `view` param removed — the API 400s "Unknown
-name 'view'"; `fields` default added — without a mask the API returns a
-bare `{kind}` envelope), `filesList` `orderBy` key list (`starredTime`
-does not exist; `starred` and `modifiedByMeTime` do), `changesList`
-(`driveId` and `includeCorpusRemovals` added), `aboutGet` example fields
-(`features`/`maxUploadSizes` are not About fields; `maxUploadSize` is),
-`repliesList` fields example (Comment-only fields removed), `spaces`
-value `photos` removed (undocumented in v3; uncallable under read-only
-scopes), `pageSize` prose corrected, `revisionsDownload` added, the
-10 MB export cap and the Vids-only `files.download` caveat documented,
-`supportsAllDrives` added to `filesDownload`, and `drive.metadata.readonly`
-dropped as a redundant scope.
 
 ## Live-test fixture strategy
 

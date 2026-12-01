@@ -54,7 +54,7 @@ api-guides/<slug(shortName)>/
 ├── guide.md                       ← the recipe YAML (source of truth)
 ├── helper.ts                      ← optional; a transform the recipe can't express
 ├── endpoint-coverage.test.ts      ← live coverage; runs under HOST_INTEGRATION=1
-├── endpoint-coverage-plan.md      ← frozen audit of the API's endpoints (read-only)
+├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
 ├── helper.test.ts / transform.test.ts  ← present iff helper.ts exists
 └── spec/                          ← optional cached docs (local dev only, gitignored)
 ```

@@ -29,7 +29,7 @@ save folder from `shortName` itself, so hand-written guides must match.
 api-guides/<slug(shortName)>/
 ├── guide.md                       ← the recipe YAML
 ├── helper.ts                      ← optional; present when a guide needs a transform
-├── endpoint-coverage-plan.md      ← frozen audit deliverable (read-only)
+├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
 ├── endpoint-coverage.test.ts      ← live coverage; HOST_INTEGRATION=1-gated
 ├── helper.test.ts                 ← only present when helper.ts exists
 └── spec/                          ← optional cached docs reference (gitignored
