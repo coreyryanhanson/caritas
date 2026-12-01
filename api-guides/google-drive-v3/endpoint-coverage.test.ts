@@ -138,9 +138,11 @@ async function findCommentedFile(
 		const comments = result.data?.comments ?? [];
 		const withReplies = comments.find((c) => (c.replies?.length ?? 0) > 0);
 		if (comments.length > 0) {
+			// the reply must belong to the comment we return, or repliesGet 404s
+			const target = withReplies ?? comments[0]!;
 			return {
 				fileId: f.id,
-				commentId: comments[0]!.id,
+				commentId: target.id,
 				// replies fixtures are scarce; the replyId is optional coverage
 				replyId: withReplies?.replies?.[0]?.id ?? "",
 			};
