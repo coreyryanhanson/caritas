@@ -6,7 +6,7 @@ description: Google Drive API v3 — read-only listing, metadata and byte downlo
 icon: 📂
 shortName: google-drive-v3
 apiHost: https://www.googleapis.com/drive/v3
-docs: https://developers.google.com/drive/api/reference/rest/v3
+docs: https://developers.google.com/workspace/drive/api/reference/rest/v3
 gatherAllMax: 20000
 
 auth:
@@ -16,7 +16,7 @@ auth:
   authorizeUrl: https://accounts.google.com/o/oauth2/v2/auth
   clientId: { secret: gdrive_client_id }
   clientSecret: { secret: gdrive_client_secret }
-  scopes: [https://www.googleapis.com/auth/drive.readonly, https://www.googleapis.com/auth/drive.metadata.readonly, https://www.googleapis.com/auth/drive.apps.readonly]
+  scopes: [https://www.googleapis.com/auth/drive.readonly, https://www.googleapis.com/auth/drive.apps.readonly]
   # Mint-time refresh-token availability: Google issues no refresh token
   # unless the consent asked for one (access_type=offline), and
   # prompt=consent forces the consent screen on re-mints.
@@ -46,9 +46,9 @@ operations:
         default: user,storageQuota
         description: >
           Comma-separated fields to return — user, storageQuota,
-          importFormats, exportFormats, features, folderColorPalette,
-          maxImportSizes, maxUploadSizes, kind. Required by the API; defaults
-          to user,storageQuota.
+          importFormats, exportFormats, folderColorPalette, maxImportSizes,
+          maxUploadSize, kind. Required by the API; defaults to
+          user,storageQuota.
 
   - name: filesList
     via: paginate
@@ -62,14 +62,17 @@ operations:
           visibility = 'anyoneWithLink'. Combine with and / or / not.
       pageSize:
         default: 100
-        description: 1–1000 items per page (API default is 10).
+        description: >
+          1–1000 items per page. Shared-drive results are capped at 100 per
+          page regardless; non-shared listings return the entire set.
       pageToken:
         description: nextPageToken from a previous response.
       orderBy:
         description: >
-          createdTime, folder, modifiedTime, name, name_natural, quotaBytesUsed,
-          recency, sharedWithMeTime, starredTime, viewedByMeTime; append
-          ' desc' for descending (e.g. 'modifiedTime desc').
+          createdTime, folder, modifiedByMeTime, modifiedTime, name,
+          name_natural, quotaBytesUsed, recency, sharedWithMeTime, starred,
+          viewedByMeTime; append ' desc' for descending (e.g.
+          'modifiedTime desc').
       fields:
         description: >
           Partial response mask, e.g. files(id,name,mimeType,size,modifiedTime)
@@ -81,7 +84,7 @@ operations:
       driveId:
         description: Shared drive ID to search (requires corpora=drive or allDrives).
       spaces:
-        description: Comma-separated spaces to search — drive, appDataFolder, photos.
+        description: Comma-separated spaces to search — drive, appDataFolder.
       trashed:
         description: Set true to list only items in the trash.
       includeItemsFromAllDrives:
@@ -123,6 +126,8 @@ operations:
         description: Must be media to fetch content instead of metadata.
       acknowledgeAbuse:
         description: Set true to acknowledge flagged-file abuse risk warning.
+      supportsAllDrives:
+        description: Set true when the file lives on a shared drive.
 
   - name: filesExport
     via: restGet
@@ -136,7 +141,8 @@ operations:
         description: >
           Export target MIME, e.g. application/pdf, text/plain,
           application/vnd.openxmlformats-officedocument.wordprocessingml.document,
-          text/csv (Sheets), application/zip (Takeout-style).
+          text/csv (Sheets), application/zip (Takeout-style). Exported
+          content is limited to 10 MB; larger Docs fail with a size error.
 
   - name: commentsList
     via: restGet
@@ -147,7 +153,7 @@ operations:
         description: File ID to list comments on.
       pageSize:
         default: 50
-        description: 0–100 items per page (default 50).
+        description: 0–100 items per page (API default 20).
       pageToken:
         description: nextPageToken from a previous response.
       includeDeleted:
@@ -176,7 +182,9 @@ operations:
         default: replies(id,content,author,createdTime)
         description: >
           Required by the API — partial reply mask, e.g.
-          replies(id,content,author,createdTime,quotedFileContent,resolved).
+          replies(id,content,author,createdTime,action,deleted).
+          quotedFileContent and resolved are Comment fields, not Reply
+          fields — don't use them in this mask.
       includeDeleted:
         description: Set true to include deleted replies.
 
@@ -189,11 +197,15 @@ operations:
         description: File or shared drive ID to list permissions for.
       pageSize:
         default: 100
-        description: 1–100 items per page (default 100).
+        description: >
+          1–100 items per page. Shared drives are capped at 100 per page
+          regardless; non-shared files return the entire list.
       pageToken:
         description: nextPageToken from a previous response.
       supportsAllDrives:
         description: Set true when the file lives on a shared drive.
+      useDomainAdminAccess:
+        description: Set true to issue as a domain administrator.
 
   - name: revisionsList
     via: restGet
@@ -204,11 +216,26 @@ operations:
         description: File ID to list revision history for.
       pageSize:
         default: 200
-        description: 1–200 items per page (default 200).
+        description: 1–1000 items per page (default 200); values above 1000 are coerced.
       pageToken:
         description: nextPageToken from a previous response.
       fields:
         description: Partial mask, e.g. revisions(id,modifiedTime,lastModifyingUser).
+
+  - name: revisionsDownload
+    via: restGet
+    path: /files/{fileId}/revisions/{revisionId}
+    download: true
+    params:
+      fileId:
+        description: File ID owning the revision.
+      revisionId:
+        description: Revision ID whose blob content to download.
+      alt:
+        default: media
+        description: Must be media to fetch content instead of metadata.
+      acknowledgeAbuse:
+        description: Set true to acknowledge flagged-file abuse risk warning.
 
   - name: changesGetStartPageToken
     via: restGet
@@ -233,14 +260,22 @@ operations:
         description: 1–1000 items per page (default 100).
       includeRemoved:
         default: true
-        description: Include removed/trashed items as changeKind=removed entries.
+        description: Include removed/trashed items (entries with removed true).
       restrictToMyDrive:
         description: Set true to restrict to changes to the user's My Drive root.
       spaces:
-        description: Comma-separated spaces — drive, appDataFolder, photos.
+        description: Comma-separated spaces — drive, appDataFolder.
       includeItemsFromAllDrives:
         default: true
         description: Set true to include shared-drive changes.
+      driveId:
+        description: >
+          Shared drive from which to return changes (set includeItemsFromAllDrives
+          and supportsAllDrives true alongside it).
+      includeCorpusRemovals:
+        description: >
+          Set true to also include the file resource for items removed from
+          the corpus but still accessible to the user at request time.
       supportsAllDrives:
         default: true
         description: >
@@ -257,11 +292,13 @@ operations:
     params:
       pageSize:
         default: 100
-        description: 1–100 items per page (default 10).
+        description: 1–100 items per page (guide default 100; API default 10).
       pageToken:
         description: nextPageToken from a previous response.
       q:
         description: Query filter on shared drive fields, e.g. name contains 'team'.
+      useDomainAdminAccess:
+        description: Set true to issue as a domain administrator.
 
   - name: drivesGet
     via: restGet
@@ -270,6 +307,8 @@ operations:
     params:
       driveId:
         description: Shared drive ID to fetch.
+      useDomainAdminAccess:
+        description: Set true to issue as a domain administrator.
   - name: appsList
     via: restGet
     path: /apps
@@ -357,6 +396,10 @@ operations:
     params:
       fileId:
         description: File ID to list labels on.
+      maxResults:
+        description: Maximum labels per page (API caps at 100 per page).
+      pageToken:
+        description: nextPageToken from a previous response.
 
   - name: approvalsList
     via: restGet
@@ -365,8 +408,12 @@ operations:
     params:
       fileId:
         description: File ID to list approvals on.
-      view:
-        description: FULL (default) | BASIC.
+      fields:
+        default: kind,items(approvalId,status,createTime)
+        description: >
+          Required to retrieve approval details — without fields the API
+          returns a minimal envelope with no items array. The envelope key
+          is items.
 
 schemaVersion: 1
 
@@ -376,9 +423,11 @@ verified: "2026-12-01"
 # Google Drive API v3 — guide notes
 
 - OAuth2 authorization_code with read-only Drive scopes (drive.readonly,
-  drive.metadata.readonly, drive.apps.readonly). Token store slot keyed under
-  domain `gdrive` (tokenUrl https://oauth2.googleapis.com/token); mint/refresh
-  via `/api oauth gdrive`.
+  drive.apps.readonly). drive.readonly covers every read op in this guide
+  (metadata, content downloads, comments, permissions, revisions, changes,
+  about); drive.apps.readonly is required only by apps.list. Token store
+  slot keyed under domain `gdrive` (tokenUrl
+  https://oauth2.googleapis.com/token); mint/refresh via `/api oauth gdrive`.
 - All list endpoints return `{kind, etag, items-under-a-resource-named-key,
   nextPageToken}` — the collection key matches the resource (`files`,
   `changes`, `comments`, `replies`, `permissions`, `revisions`,
@@ -389,9 +438,6 @@ verified: "2026-12-01"
   carry only `id,name,mimeType` per file. Request e.g.
   `fields=files(id,name,mimeType,size,modifiedTime,owners)` for richer rows,
   or `*` inside the mask for everything.
-- Scope caveat: with `drive.metadata.readonly` only, file responses are
-  restricted to core metadata (no permissions/content/owners detail).
-  `drive.readonly` (held by this token) covers all read ops here.
 - Files in shared drives need `supportsAllDrives=true` (and
   `includeItemsFromAllDrives=true` + `corpora=drive` + `driveId` on
   files.list — the enum value is `drive`/`allDrives`, never `allDrive`),
@@ -418,7 +464,12 @@ verified: "2026-12-01"
 - `filesDownload` (alt=media) returns the raw blob for any file the token
   can read. `filesExport` works only on Google Docs editors files (Docs,
   Sheets, Slides, Drawings); it 403s/400s on uploaded binaries — use
-  `filesDownload` for those.
+  `filesDownload` for those. Exported content is capped at 10 MB, and
+  Google Vids files cannot be exported or fetched via files.get alt=media
+  at all — they require the files.download LRO method, which is a POST and
+  out of scope for this read-only guide. `revisionsDownload` fetches an
+  earlier version of a blob via revisions.get alt=media (blob files only —
+  Docs editors revisions have no media arm).
 - `changesList` is the delta feed: seed with `changesGetStartPageToken`, then
   re-poll with the last `nextPageToken`; a response ending with
   `newStartPageToken` (no `nextPageToken`) means the walk is complete and the
@@ -429,12 +480,18 @@ verified: "2026-12-01"
 - `appsList` requires the `drive.apps.readonly` scope (held by this token).
 - `filesListLabels` returns Drive labels applied to a file (empty for most
   accounts — labels are a Workspace editions feature). `approvalsList`
-  answers 200 with an empty `approvalList` for consumer accounts.
+  requires an explicit `fields` mask — without it the API returns a bare
+  `{kind}` envelope with no items — and answers 200 with an empty `items`
+  selection for consumer accounts. Listing approvals is approver-only per
+  the docs; consumer accounts hold no approver roles, hence the empty
+  result.
 - `accessproposalsList`/`accessproposalsGet` and `approvalsGet` are
   **excluded from this guide** (live-probed 2026-12-01): access proposals
-  return 403 PERMISSION_DENIED even for the file owner under read-only
-  scopes, and there is no approval/proposal ID any read-only client could
-  exercise — an op the live tier can never verify doesn't ship.
+  are approver-only per the docs ("Only approvers are able to list access
+  proposals on a file" — the 403 is a role gate, not a scope gate; the
+  endpoints do accept drive.readonly), and no read-only fixture holds an
+  approver role; there is likewise no approval/proposal ID any read-only
+  client could exercise — ops the live tier can never verify don't ship.
 - `operationsGet` is likewise excluded: operation IDs are surfaced only by
   async write methods, so a read-only client has nothing to fetch (a bogus
   ID 404s).

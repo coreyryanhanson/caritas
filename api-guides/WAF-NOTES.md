@@ -101,19 +101,6 @@ exists so implementers know what to expect.
 - **Risk to integration tests:** None for the API; only affects automated
   fetching of the docs page itself.
 
-## Template
-
-```markdown
-### `domain.tld`
-
-- **Observed:** YYYY-MM-DD during <rollout>
-- **Symptom:** <HTTP status, response body snippet, headers>
-- **WAF layer:** <Cloudflare / Imperva / Akamai / AWS WAF / custom>
-- **Affected endpoints:** <paths or patterns>
-- **Does NOT affect:** <paths that work fine>
-- **Workaround:** <how to probe successfully>
-- **Risk to integration tests:** <pass/fail, mitigation>
-
 ### `www.googleapis.com` (Drive API)
 
 - **Observed:** 2026-12-01 during the `google-drive-v3` rollout
@@ -137,4 +124,20 @@ exists so implementers know what to expect.
 - **Risk to integration tests:** real — the gdrive live sweep paces
   every call (per-file wrapper) and keeps the per-test call count low;
   discovery walks are bounded.
+
+## Template
+
+Add new entries above this section (and above the template), never
+inside the fenced block below — the fence is a copy-paste source only.
+
+```markdown
+### `domain.tld`
+
+- **Observed:** YYYY-MM-DD during <rollout>
+- **Symptom:** <HTTP status, response body snippet, headers>
+- **WAF layer:** <Cloudflare / Imperva / Akamai / AWS WAF / custom>
+- **Affected endpoints:** <paths or patterns>
+- **Does NOT affect:** <paths that work fine>
+- **Workaround:** <how to probe successfully>
+- **Risk to integration tests:** <pass/fail, mitigation>
 ```

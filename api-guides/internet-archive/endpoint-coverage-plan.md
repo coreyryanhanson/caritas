@@ -309,8 +309,10 @@ Group C (Views API) remains out of scope (different host, beta).
 
 Added 2026-12-01: `downloadItemFile` (`GET /download/{identifier}/{fileName}`,
 `via: restGet` + `download: true`) — guide.md now has **5 ops**. This is the
-caritas follow-up step 4 of pi-lean-host's
-`docs/design/api-byte-download.md`, pulled forward to the **plain download
+caritas follow-up step 4 of pi-lean-host's download design (the
+`api-byte-download` design doc has since moved to
+`backlog/pi-lean-host/api-byte-download-range-executor.md` in the
+pi-lean-dimension repo), pulled forward to the **plain download
 arm** (the chunked `rangeDownload` executor stays deferred behind its named
 trigger — the probed shape below serves plain GETs fine, so no chunked op is
 declared).

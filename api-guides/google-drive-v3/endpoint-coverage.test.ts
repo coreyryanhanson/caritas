@@ -176,12 +176,13 @@ describe("Google Drive v3 live integration smoke", () => {
 				access_type: "offline",
 				prompt: "consent",
 			});
-			expect(guide.operations.length).toBe(21);
+			expect(guide.operations.length).toBe(22);
 			// The download axis, on the ops that carry it.
 			const downloads = guide.operations.filter((o) => o.download === true);
 			expect(downloads.map((o) => o.name)).toEqual([
 				"filesDownload",
 				"filesExport",
+				"revisionsDownload",
 			]);
 		}),
 	);
@@ -412,6 +413,35 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				);
 				// Assert consistency with the metadata record, not a hardcoded
 				// literal, so a different smallest fixture file still passes.
+				expect(result.file.contentType).toBe(fx.smallest.mimeType);
+			} finally {
+				rmSync(destDir, { recursive: true, force: true });
+			}
+		}),
+		120_000,
+	);
+
+	itWhen(
+		"revisionsDownload streams a revision blob to saveTo",
+		withTempDirs(DIR)(async ({ guidesDir }) => {
+			const fx = await discoverFixtures(guidesDir);
+			const list = (await fetchOp(guidesDir, "revisionsList", {
+				fileId: fx.smallest.id,
+			})) as { data: { revisions: { id: string }[] } };
+			expect(list.data.revisions.length).toBeGreaterThan(0);
+			const revId = list.data.revisions[0]!.id;
+			const destDir = mkdtempSync(join(tmpdir(), "gdrive-revision-"));
+			const dest = join(destDir, "revision.bin");
+			try {
+				const result = (await fetchDownload(
+					guidesDir,
+					"revisionsDownload",
+					{ fileId: fx.smallest.id, revisionId: revId },
+					{ saveTo: dest },
+				)) as { file: { bytes: number; contentType: string } };
+				// Revision content may legitimately differ from the current blob
+				// (edited file), so assert the stream, not byte equality.
+				expect(result.file.bytes).toBeGreaterThan(0);
 				expect(result.file.contentType).toBe(fx.smallest.mimeType);
 			} finally {
 				rmSync(destDir, { recursive: true, force: true });
