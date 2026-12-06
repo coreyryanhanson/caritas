@@ -9,6 +9,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadApiGuidesFromDir } from "pi-lean-host/core/guide-catalog.js";
 import { parseApiGuide } from "pi-lean-host/core/parse-api-guide.js";
 import { describe, expect, it } from "vitest";
 
@@ -33,6 +34,19 @@ const guideDomains = discoverGuides();
 describe("all caritas recipes parse against pi-lean-host", () => {
 	it(`discovers ${guideDomains.length} recipes in api-guides/`, () => {
 		expect(guideDomains.length).toBeGreaterThanOrEqual(4);
+	});
+
+	// The real loader, not parseApiGuide per file: it catches folder-identity
+	// divergence (a guide whose folder ≠ slug(shortName)) and quarantines
+	// malformed guides — a parse-refused guide silently vanishes from
+	// api-fetch, so that must fail here, not at call time.
+	it("every guide loads through the real loader (nothing malformed)", () => {
+		const { guides, malformed } = loadApiGuidesFromDir(GUIDES_DIR);
+		expect(
+			malformed.map(({ filename }) => filename),
+			"malformed guides (they silently vanish from api-fetch)",
+		).toEqual([]);
+		expect(Object.keys(guides).length).toBeGreaterThan(0);
 	});
 
 	for (const domain of guideDomains) {

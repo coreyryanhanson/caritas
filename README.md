@@ -116,8 +116,8 @@ that drifted.
 ## For contributors
 
 This is a **devDep-only source repo — never published to npm.** Its own test
-tooling is the consumer: `pi-lean-host` is installed as a `file:` link to
-the local checkout in `devDependencies`.
+tooling is the consumer (`pi-lean-host` in `devDependencies`; bump policy
+under [Local devDep](#local-devdep)).
 
 Before adding a guide, read [`api-guides/CONTRIBUTING.md`](api-guides/CONTRIBUTING.md)
 — it covers the recipe shape, when to reach for a `helper.ts`, and the
@@ -151,7 +151,7 @@ npx vitest run api-guides/boletin-oficial-del-estado/helper.test.ts   # one file
 
 ### Local devDep
 
-pi-lean-host` is installed as a pinned version in `devDependencies`.
+`pi-lean-host` is installed as a pinned version in `devDependencies`.
 Bumping it is a deliberate, reviewed PR — a host schema change should be a
 visible event here, not a silent break
 

@@ -91,21 +91,27 @@ async function main(): Promise<void> {
 	setUserGuidesDir(REPO_API_GUIDES);
 	invalidateCache();
 
-	const hit = findGuidesByDomain(domain)[0];
-	if (!hit) {
+	const matches = findGuidesByDomain(domain);
+	if (matches.length === 0) {
 		console.log(`no guide for '${domain}' under ${REPO_API_GUIDES}`);
 		process.exit(1);
 	}
-	const guide = hit.guide;
-	const op = guide.operations.find((o) => o.name === operation);
-	if (!op) {
+	// Resolve like the real api-fetch tool: the op by name across all guides
+	// claiming `domain` (multi-recipe safe — e.g. three guides claim
+	// archive.org).
+	const hit = matches.find(({ guide }) =>
+		guide.operations.some((o) => o.name === operation),
+	);
+	if (!hit) {
 		console.log(
-			`no operation '${operation}' in '${domain}' (have: ${guide.operations
-				.map((o) => o.name)
+			`no operation '${operation}' in '${domain}' (have: ${matches
+				.flatMap(({ guide }) => guide.operations.map((o) => o.name))
 				.join(", ")})`,
 		);
 		process.exit(1);
 	}
+	const guide = hit.guide;
+	const op = guide.operations.find((o) => o.name === operation)!;
 
 	console.log(`🔬 ${domain} › ${operation} · ${guide.apiHost}${op.path}`);
 	// saveTo is executor vocabulary for download-class calls; the paginate
