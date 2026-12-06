@@ -93,6 +93,10 @@ async function pacedPaginate(
 
 // ── Stable anchors (live-probed 2026-09-03) ─────────────────────────
 const BARCODE = "3017620422003"; // Nutella — the docs' canonical example
+// Moo Free cocoa bar — indie UK dairy-free chocolate maker; its label photo
+// OCRs to a clean multi-ingredient list (Nutella's English image yields only
+// the brand word).
+const OCR_BARCODE = "5060235830938"; // live-probed 2026-12-06
 const CODE_A = "3263859883713"; // Fonds artichauts
 const CODE_B = "8437011606013"; // Sucrine 3 pièces
 
@@ -272,18 +276,18 @@ describe("Open Food Facts Group A — products", () => {
 	);
 
 	itWhen(
-		"extractIngredientsOcr reads the Nutella label via Google Cloud Vision",
+		"extractIngredientsOcr reads the Moo Free cocoa-bar label via Google Cloud Vision",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "extractIngredientsOcr", {
-				code: BARCODE,
-				id: "ingredients_fr",
+				code: OCR_BARCODE,
+				id: "ingredients_en",
 				// No default in the recipe: re-OCR is opt-in (a Vision call on
 				// the community's tab), so the test asks for it explicitly.
 				process_image: 1,
 			})) as { data: { ingredients_text_from_image?: string } };
 			expect(typeof result.data.ingredients_text_from_image).toBe("string");
 			expect(result.data.ingredients_text_from_image!.toLowerCase()).toContain(
-				"noisettes",
+				"cocoa butter",
 			);
 		}),
 		60_000,
