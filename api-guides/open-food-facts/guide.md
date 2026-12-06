@@ -20,7 +20,7 @@ pagination:
   pageSize: 24
   totalCountPath: count
 gatherAllMax: 480
-verified: "2026-09-03"
+verified: "2026-12-06"
 docs: https://openfoodfacts.github.io/openfoodfacts-server/api/
 operations:
   # ── Group A — Products (read) ─────────────────────────────────────
