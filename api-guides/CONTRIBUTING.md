@@ -49,8 +49,9 @@ always-on parse/structure/helper tests without network.
   defined operation against the live endpoint, asserting each response has
   the expected shape (HTTP 200 + non-empty body / expected `itemsPath`).
   Live calls are gated by `HOST_INTEGRATION=1` → `it.skip` in bare CI. **This
-  is the file every guide touches.** One assertion per operation (existing +
-  new — not just the new ones).
+  is the file every guide touches.** Every operation is covered by at least
+  one live assertion (existing + new — not just the new ones); grouping or
+  pairing ops is fine when one supplies another's fixture.
 - **`helper.test.ts`** — bare-CI transform checks (run every commit)
   **plus** `HOST_INTEGRATION=1`-gated live compose tests. Present whenever
   `helper.ts` exists; absent otherwise.
@@ -120,8 +121,9 @@ An endpoint that returns a byte stream (a file, not JSON data) is declared
 with `download: true` on a `restGet` op — never the legacy
 `accept: text` + `parse: { format: text }` idiom, which mangles binary.
 
-- The op skips `parse` / `transform` / `errorPath` by declaration; declaring
-  any of them alongside `download` is a parse error.
+- `download: true` is legal only on a `restGet` op. The op skips `parse` /
+  `transform` / `errorPath` by declaration; declaring any of them, or a
+  `pagination` block / `gatherAllMax`, alongside `download` is a parse error.
 - The **caller** chooses the destination: `saveTo: <path>` per call is
   required (there is no default location — a download without it is refused
   before dispatch). `saveTo` is executor vocabulary; it never appears in
@@ -140,8 +142,10 @@ Test it through the harness's `opts` seam:
 Live-tier assertions check the returned `file` metadata (`path`, `bytes`,
 `contentType`) and ideally verify the bytes against a provider integrity
 field such as a checksum — see `internet-archive/endpoint-coverage.test.ts`.
-A bare-CI pin for the destination refusal lives in
-`__tests__/download-destination.test.ts`.
+Use `expectDownloadedFile` / `expectDownloadHttpError` from the harness for
+the shared metadata/integrity and HTTP-error checks; keep fixture discovery
+and provider-specific assertions per guide. A bare-CI pin for the destination
+refusal lives in `__tests__/download-destination.test.ts`.
 
 ## Test harness: shared plumbing, per-file assertions
 

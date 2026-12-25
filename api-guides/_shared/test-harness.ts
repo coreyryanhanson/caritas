@@ -6,11 +6,13 @@
  * `api-guides/CONTRIBUTING.md`.
  */
 
+import { createHash } from "node:crypto";
 import {
 	copyFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	readdirSync,
 	rmSync,
 	statSync,
@@ -23,7 +25,7 @@ import type {
 	ResolveOpOptions,
 	ResolveOpResult,
 } from "pi-lean-host/core/resolve-op.js";
-import { it } from "vitest";
+import { expect, it } from "vitest";
 
 const _dirname = dirname(fileURLToPath(import.meta.url));
 // _shared/ lives one level under api-guides/, so the guides root is its parent.
@@ -85,14 +87,24 @@ async function findGuideOp(
 	};
 }
 
-type ResolveOpCallOptions = Pick<ResolveOpOptions, "saveTo" | "gatherAll">;
+export type ResolveOpCallOptions = Pick<
+	ResolveOpOptions,
+	"saveTo" | "gatherAll"
+>;
 
-export type ResolveOpOutcomeFn = (
+type ResolveOpOutcomeFn = (
 	guidesDir: string,
 	name: string,
 	params?: Record<string, unknown>,
 	opts?: ResolveOpCallOptions,
 ) => Promise<ResolveOpResult>;
+
+export type ResolveOpFn = (
+	guidesDir: string,
+	name: string,
+	params?: Record<string, unknown>,
+	opts?: ResolveOpCallOptions,
+) => Promise<unknown>;
 
 /**
  * Run one op through the canonical resolve-op pipeline and return the full
@@ -128,14 +140,7 @@ export function createResolveOpOutcomeFn(domain: string): ResolveOpOutcomeFn {
  * `gatherAll` walks every page of a paginate op. A paginate op with `saveTo`
  * is rejected by the pipeline.
  */
-export function createResolveOpFn(
-	domain: string,
-): (
-	guidesDir: string,
-	name: string,
-	params?: Record<string, unknown>,
-	opts?: ResolveOpCallOptions,
-) => Promise<unknown> {
+export function createResolveOpFn(domain: string): ResolveOpFn {
 	const runOutcome = createResolveOpOutcomeFn(domain);
 	return async (guidesDir, name, params = {}, opts = {}) => {
 		const res = await runOutcome(guidesDir, name, params, opts);
@@ -200,4 +205,37 @@ export async function withTempFile(
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+}
+
+/** Assert a download op rejected with an HTTP-status HelperError and wrote no file. */
+export async function expectDownloadHttpError(
+	run: () => Promise<unknown>,
+	dest: string,
+	status: number,
+): Promise<void> {
+	const err = (await run().catch((e: unknown) => e)) as {
+		name?: string;
+		field?: string;
+		message?: string;
+	};
+	expect(err.name).toBe("HelperError");
+	expect(err.field).toBe("response");
+	expect(err.message).toContain(String(status));
+	expect(existsSync(dest)).toBe(false);
+}
+
+function fileMd5(path: string): string {
+	return createHash("md5").update(readFileSync(path)).digest("hex");
+}
+
+/** Assert a downloaded file's path and any expected byte count and md5. */
+export function expectDownloadedFile(
+	file: { path?: string; bytes?: number } | undefined,
+	dest: string,
+	expected: { bytes?: number; md5?: string } = {},
+): void {
+	expect(file).toBeTruthy();
+	expect(file?.path).toBe(dest);
+	if (expected.bytes !== undefined) expect(file?.bytes).toBe(expected.bytes);
+	if (expected.md5 !== undefined) expect(fileMd5(dest)).toBe(expected.md5);
 }

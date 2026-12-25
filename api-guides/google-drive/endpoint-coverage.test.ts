@@ -7,23 +7,24 @@
  * Live (HOST_INTEGRATION=1): executes every defined operation against the live
  * endpoint and asserts the response has the expected shape. Download executor
  * semantics (accept substitution, missing-`saveTo` refusal, temp/rename
- * mechanics) are host functionality — tested in pi-lean-host's axis suite, not
- * duplicated here. The download tests here assert the DOMAIN shape: bytes + md5
- * against the metadata record's own integrity fields, the streamed content
- * type, and the HTTP-error path writing no file.
+ * mechanics) are host functionality, not duplicated here. The download tests
+ * here assert the DOMAIN shape: bytes + md5 against the metadata record's own
+ * integrity fields, the streamed content type, and the HTTP-error path writing
+ * no file.
  *
- * The sweep paces itself (~1 s between calls): bursts of serial resolve-op
- * executions can trigger transient Google-side 403 gating that clears on
- * its own after a few minutes.
+ * The sweep paces itself (~1 s between calls); see `../WAF-NOTES.md` for the
+ * transient Google-side 403 gating this avoids.
  *
  * Co-located with the guide it tests.
  */
 
-import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+	type ResolveOpCallOptions,
 	createResolveOpFn,
+	expectDownloadHttpError,
+	expectDownloadedFile,
 	itWhen,
 	withTempFile,
 	withTempGuideDir,
@@ -53,7 +54,7 @@ async function fetchOp(
 	guidesDir: string,
 	name: string,
 	params: Record<string, unknown> = {},
-	opts: { saveTo?: string } = {},
+	opts: ResolveOpCallOptions = {},
 ) {
 	await delay(1000);
 	return _resolveOp(guidesDir, name, params, opts);
@@ -85,13 +86,26 @@ type ListedFile = {
 const isListedFile = (f: Record<string, string>): f is ListedFile =>
 	Boolean(f.id && f.name && f.mimeType && f.size && f.md5Checksum);
 
+function memoize<A, T>(fn: (arg: A) => Promise<T>): (arg: A) => Promise<T> {
+	let pending: Promise<T> | undefined;
+	return (arg) => {
+		if (!pending) {
+			pending = fn(arg).catch((error: unknown) => {
+				pending = undefined;
+				throw error;
+			});
+		}
+		return pending;
+	};
+}
+
 /**
  * No hardcoded IDs — drift bait. Each discoverer serves the test arms that
  * need exactly that fixture; absence that is the account's shape (no Docs
  * file) returns null for a per-arm skip, while zero files at all is a
  * degraded environment worth a hard failure.
  */
-async function discoverFile(guidesDir: string): Promise<FileFixture> {
+async function loadFileFixture(guidesDir: string): Promise<FileFixture> {
 	const page = (await fetchOp(guidesDir, "filesList", {
 		pageSize: "50",
 		orderBy: "quotaBytesUsed",
@@ -111,7 +125,7 @@ async function discoverFile(guidesDir: string): Promise<FileFixture> {
 }
 
 /** First Google Docs editors file, or null when the account has none. */
-async function discoverDoc(guidesDir: string): Promise<DocFile | null> {
+async function loadDocFixture(guidesDir: string): Promise<DocFile | null> {
 	const page = (await fetchOp(guidesDir, "filesList", {
 		pageSize: "50",
 		fields: "files(id,name,mimeType)",
@@ -124,7 +138,7 @@ async function discoverDoc(guidesDir: string): Promise<DocFile | null> {
 }
 
 /** First comment-bearing file found in a bounded paced walk, or null. */
-async function findCommentedFile(
+async function loadCommentedFixture(
 	guidesDir: string,
 ): Promise<{ fileId: string; commentId: string; replyId: string } | null> {
 	const page = (await fetchOp(guidesDir, "filesList", {
@@ -154,6 +168,11 @@ async function findCommentedFile(
 	}
 	return null;
 }
+
+// Fixture IDs are account-scoped, so each discovery runs once per test file.
+const discoverFile = memoize(loadFileFixture);
+const discoverDoc = memoize(loadDocFixture);
+const findCommentedFile = memoize(loadCommentedFixture);
 
 // ═══════════════════════════════════════════════════════════════════
 // Recipe structure
@@ -450,13 +469,11 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 					{ fileId: file.id },
 					{ saveTo: dest },
 				)) as { file: { path: string; bytes: number; contentType: string } };
-				expect(result.file).toBeTruthy();
-				expect(result.file.path).toBe(dest);
 				// The provider's own integrity fields, not hardcoded counts.
-				expect(result.file.bytes).toBe(file.size);
-				expect(createHash("md5").update(readFileSync(dest)).digest("hex")).toBe(
-					file.md5,
-				);
+				expectDownloadedFile(result.file, dest, {
+					bytes: file.size,
+					md5: file.md5,
+				});
 				// Compare media types only — the raw Content-Type header may carry
 				// parameters such as charset.
 				expect(mediaType(result.file.contentType)).toBe(
@@ -528,19 +545,17 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				"gdrive-download-404-",
 				"missing.bin",
 				async (dest) => {
-					const err = (await fetchOp(
-						guidesDir,
-						"filesDownload",
-						{ fileId: "nonexistent-file-id-xyz" },
-						{ saveTo: dest },
-					).catch((e: unknown) => e)) as {
-						name?: string;
-						field?: string;
-						message?: string;
-					};
-					expect(err.name).toBe("HelperError");
-					expect(err.field).toBe("response");
-					expect(err.message).toContain("404");
+					await expectDownloadHttpError(
+						() =>
+							fetchOp(
+								guidesDir,
+								"filesDownload",
+								{ fileId: "nonexistent-file-id-xyz" },
+								{ saveTo: dest },
+							),
+						dest,
+						404,
+					);
 				},
 			);
 		}),

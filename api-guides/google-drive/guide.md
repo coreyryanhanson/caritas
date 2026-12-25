@@ -152,6 +152,18 @@ operations:
           text/csv (Sheets), application/zip (Takeout-style). Exported
           content is limited to 10 MB; larger Docs fail with a size error.
 
+  - name: filesListLabels
+    via: restGet
+    path: /files/{fileId}/listLabels
+    accept: json
+    params:
+      fileId:
+        description: File ID to list labels on.
+      maxResults:
+        description: Maximum labels per page (API caps at 100 per page).
+      pageToken:
+        description: nextPageToken from a previous response.
+
   - name: commentsList
     via: restGet
     path: /files/{fileId}/comments
@@ -171,6 +183,23 @@ operations:
         description: >
           Required by this endpoint. Partial mask, e.g.
           comments(id,content,author,createdTime,quotedFileContent,resolved).
+
+  - name: commentsGet
+    via: restGet
+    path: /files/{fileId}/comments/{commentId}
+    accept: json
+    params:
+      fileId:
+        description: File ID owning the comment.
+      commentId:
+        description: Comment ID to fetch.
+      fields:
+        default: id,content,author,createdTime,resolved
+        description: >
+          Required by the API — partial mask, e.g.
+          id,content,author,createdTime,resolved.
+      includeDeleted:
+        description: Set true to allow fetching a deleted comment.
 
   - name: repliesList
     via: restGet
@@ -196,6 +225,21 @@ operations:
       includeDeleted:
         description: Set true to include deleted replies.
 
+  - name: repliesGet
+    via: restGet
+    path: /files/{fileId}/comments/{commentId}/replies/{replyId}
+    accept: json
+    params:
+      fileId:
+        description: File ID owning the comment.
+      commentId:
+        description: Comment ID owning the reply.
+      replyId:
+        description: Reply ID to fetch.
+      fields:
+        default: id,content,author,createdTime
+        description: Required by the API — partial reply mask, e.g. id,content,author,createdTime.
+
   - name: permissionsList
     via: restGet
     path: /files/{fileId}/permissions
@@ -215,6 +259,20 @@ operations:
       useDomainAdminAccess:
         description: Set true to issue as a domain administrator.
 
+  - name: permissionsGet
+    via: restGet
+    path: /files/{fileId}/permissions/{permissionId}
+    accept: json
+    params:
+      fileId:
+        description: File or shared drive ID owning the permission.
+      permissionId:
+        description: Permission ID to fetch (also accepts aliases like anyoneWithLink, anyoneWithLinkInDomain, anyone, me).
+      supportsAllDrives:
+        description: Set true when the file lives on a shared drive.
+      useDomainAdminAccess:
+        description: Set true to issue as a domain administrator.
+
   - name: revisionsList
     via: restGet
     path: /files/{fileId}/revisions
@@ -229,6 +287,18 @@ operations:
         description: nextPageToken from a previous response.
       fields:
         description: Partial mask, e.g. revisions(id,modifiedTime,lastModifyingUser).
+
+  - name: revisionsGet
+    via: restGet
+    path: /files/{fileId}/revisions/{revisionId}
+    accept: json
+    params:
+      fileId:
+        description: File ID owning the revision.
+      revisionId:
+        description: Revision ID to fetch.
+      fields:
+        description: Partial mask, e.g. id,modifiedTime,lastModifyingUser,size.
 
   - name: revisionsDownload
     via: restGet
@@ -315,6 +385,7 @@ operations:
         description: Shared drive ID to fetch.
       useDomainAdminAccess:
         description: Set true to issue as a domain administrator.
+
   - name: appsList
     via: restGet
     path: /apps
@@ -336,76 +407,6 @@ operations:
     params:
       appId:
         description: App ID to fetch (from appsList items[].id).
-
-  - name: commentsGet
-    via: restGet
-    path: /files/{fileId}/comments/{commentId}
-    accept: json
-    params:
-      fileId:
-        description: File ID owning the comment.
-      commentId:
-        description: Comment ID to fetch.
-      fields:
-        default: id,content,author,createdTime,resolved
-        description: >
-          Required by the API — partial mask, e.g.
-          id,content,author,createdTime,resolved.
-      includeDeleted:
-        description: Set true to allow fetching a deleted comment.
-
-  - name: repliesGet
-    via: restGet
-    path: /files/{fileId}/comments/{commentId}/replies/{replyId}
-    accept: json
-    params:
-      fileId:
-        description: File ID owning the comment.
-      commentId:
-        description: Comment ID owning the reply.
-      replyId:
-        description: Reply ID to fetch.
-      fields:
-        default: id,content,author,createdTime
-        description: Required by the API — partial reply mask, e.g. id,content,author,createdTime.
-
-  - name: permissionsGet
-    via: restGet
-    path: /files/{fileId}/permissions/{permissionId}
-    accept: json
-    params:
-      fileId:
-        description: File or shared drive ID owning the permission.
-      permissionId:
-        description: Permission ID to fetch (also accepts aliases like anyoneWithLink, anyoneWithLinkInDomain, anyone, me).
-      supportsAllDrives:
-        description: Set true when the file lives on a shared drive.
-      useDomainAdminAccess:
-        description: Set true to issue as a domain administrator.
-
-  - name: revisionsGet
-    via: restGet
-    path: /files/{fileId}/revisions/{revisionId}
-    accept: json
-    params:
-      fileId:
-        description: File ID owning the revision.
-      revisionId:
-        description: Revision ID to fetch.
-      fields:
-        description: Partial mask, e.g. id,modifiedTime,lastModifyingUser,size.
-
-  - name: filesListLabels
-    via: restGet
-    path: /files/{fileId}/listLabels
-    accept: json
-    params:
-      fileId:
-        description: File ID to list labels on.
-      maxResults:
-        description: Maximum labels per page (API caps at 100 per page).
-      pageToken:
-        description: nextPageToken from a previous response.
 
   - name: approvalsList
     via: restGet
@@ -453,8 +454,7 @@ operations:
 - Google Drive files.list may return a SHORT page (fewer items than
   pageSize) while still carrying a nextPageToken — a single-page result is
   NOT proof the listing is complete. Always use gatherAll for Drive
-  listings; with pageSize=1000 one observed drive returned a 460-item page
-  plus a continuation token on every single-page call.
+  listings.
 - `q` syntax (Google Drive search operators): `name contains 'x'`,
   `fullText contains 'x'`, `mimeType = 'application/pdf'`, `'<folderId>' in
   parents`, `trashed = false`, `starred = true`, `visibility =
@@ -490,7 +490,7 @@ operations:
   the docs; consumer accounts hold no approver roles, hence the empty
   result.
 - `accessproposalsList`/`accessproposalsGet` and `approvalsGet` are
-  **excluded from this guide** (live-probed 2026-12-01): access proposals
+  **excluded from this guide**: access proposals
   are approver-only per the docs ("Only approvers are able to list access
   proposals on a file" — the 403 is a role gate, not a scope gate; the
   endpoints do accept drive.readonly), and no read-only fixture holds an
@@ -506,10 +506,13 @@ operations:
   (not a resource-named key), alongside `kind: drive#appList`.
 - Google APIs return errors as `{error: {code, message, errors[], status}}`;
   403 `rateLimitExceeded`/`userRateLimitExceeded` → back off exponentially.
-  Rapid serial calls (dozens of resolve-op executions in seconds) can
-  trigger transient Google-side gating — 403 `forbidden` "Permission denied
-  on the service" that clears on its own after a couple of minutes, with
-  the token slot self-healing through a lazy refresh. Pace download/list
-  walks; don't hammer the API in a tight loop.
+  Rapid serial calls can trigger transient Google-side gating — 403
+  `forbidden` "Permission denied on the service" — so pace download/list
+  walks and don't hammer the API in a tight loop.
 - Boolean params (`supportsAllDrives`, `trashed`, `includeDeleted`,
   `includeRemoved`, `acknowledgeAbuse`) serialize as `true`/`false`.
+
+## Terms
+
+Google Drive API v3; OAuth2 `authorization_code`; read-only scopes;
+content downloads via `alt=media` and Workspace export.

@@ -133,7 +133,7 @@ file "can always be downloaded from"
 destination; the body streams to disk (memory O(chunk), size bounded by
 disk, not RAM).
 
-Wire shape (probed 2026-12-01):
+Wire shape:
 
 - The archival URL **302-redirects to a rotating datanode**
   (`ia*.us.archive.org` / `dn*.ca.archive.org`), often across domains. The

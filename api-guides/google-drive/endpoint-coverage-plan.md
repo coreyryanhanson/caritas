@@ -1,12 +1,12 @@
 # Google Drive API v3 — Endpoint Coverage Plan
 
-> Drafted 2026-12-01 against the live docs pages:
+> Reference docs pages:
 >
 > - REST reference overview: <https://developers.google.com/workspace/drive/api/reference/rest/v3>
 > - `files.list` reference: <https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list>
 > - About SDK guide: <https://developers.google.com/workspace/drive/api/guides/about-sdk>
 >
-> Verified live on 2026-12-01 (probe-op / resolve-op pipeline, OAuth2
+> Wire-verified via the probe-op / resolve-op pipeline (OAuth2
 > `authorization_code` slot under domain `google-drive`, read-only scopes).
 
 ## Status quo
@@ -60,7 +60,7 @@ Everything not listed above (`create`/`update`/`delete`/`copy`/`watch`/
 `emptyTrash`/`channels.stop`/…) mutates and is out of scope per the
 read-only posture.
 
-## Live verification notes (2026-12-01)
+## Verified wire facts
 
 - **`supportsAllDrives` coupling.** `files.list` with
   `includeItemsFromAllDrives=true` and `supportsAllDrives` unset 403s
@@ -68,9 +68,8 @@ read-only posture.
   `supportsAllDrives: true` on `filesList` and `changesList` (both
   default `includeItemsFromAllDrives: true`) so plain listings work
   unadorned.
-- **`trashed` is a legal plain query param** on `files.list` (the
-  reference prose says "use the `trashed=false` query parameter");
-  live-verified.
+- **`trashed` is a plain query param** on `files.list` (the reference
+  prose says "use the `trashed=false` query parameter").
 - **Download arm, md5-verified end-to-end.** `filesDownload` on a
   320,677-byte `audio/x-m4a` recording streamed to `saveTo`; bytes on
   disk == the metadata record's `size`, and the file's md5 == the
@@ -85,13 +84,9 @@ read-only posture.
   `items[]`, not a resource-named key (the guide's notes carry this).
 - **Pre-dispatch destination rule.** A download-class call without
   `saveTo` fails before dispatch ("Missing download destination").
-- **Transient Google-side gating.** A burst of ~60 serial resolve-op
-  executions triggered 403 `forbidden` "Permission denied on the
-  service" for a few minutes (not the documented
-  `rateLimitExceeded` shape); it cleared on its own, and the token slot
-  self-healed through a lazy refresh during the burst. The live test
-  sweep therefore **paces** its calls (~1 s) — the per-file wrapper is
-  the sanctioned place for that.
+- **Transient Google-side gating.** See [`WAF-NOTES.md`](../WAF-NOTES.md)
+  for the observed 403 gating behavior. The live test sweep **paces** its
+  calls (~1 s) in the per-file wrapper.
 
 ## Live-test fixture strategy
 
@@ -111,9 +106,3 @@ runtime from the account itself:
   need a file that actually has comments — a bounded, paced walk over
   `commentsList` looks for one and the test **skips with a note** when
   the account has none (a fixture absence, not a drift signal).
-
-## Terms
-
-Google Drive API v3; OAuth2 `authorization_code`; read-only scopes;
-content downloads via `alt=media` and Workspace export.
-<https://developers.google.com/workspace/drive/api/reference/rest/v3>

@@ -15,21 +15,20 @@
 >   <https://archive.org/developers/bots.html>
 >
 > The developer portal is a Sphinx-generated static site (no JS rendering
-> needed; curl-friendly). Verified against the live endpoints 2026-07-21
-> (metadata / search) and 2026-12-01 (download).
+> needed; curl-friendly).
 
 ## Coverage
 
-| Operation | Path / via | Docs | Verified |
-|-----------|------------|------|----------|
-| `getItemMetadata` | `restGet /metadata/{identifier}` | md-read.html | 2026-07-21 |
-| `getItemField` | `restGet /metadata/{identifier}/{field}` | md-read.html (partial read) | 2026-08 |
-| `getItemFilesSlice` | `restGet /metadata/{identifier}/files?start&count` | md-read.html (array slice) | 2026-08 |
-| `searchItems` | `paginate /advancedsearch.php`, `style: page` | simplelists.html (referenced there) | 2026-08 |
-| `downloadItemFile` | `restGet /download/{identifier}/{fileName}` + `download: true` | items.html#archival-urls | 2026-12-01 |
+| Operation | Path / via | Docs |
+| --- | --- | --- |
+| `getItemMetadata` | `restGet /metadata/{identifier}` | md-read.html |
+| `getItemField` | `restGet /metadata/{identifier}/{field}` | md-read.html (partial read) |
+| `getItemFilesSlice` | `restGet /metadata/{identifier}/files?start&count` | md-read.html (array slice) |
+| `searchItems` | `paginate /advancedsearch.php`, `style: page` | simplelists.html (referenced there) |
+| `downloadItemFile` | `restGet /download/{identifier}/{fileName}` + `download: true` | items.html#archival-urls |
 
 All are read-only, no auth. Wire-shape facts the recipe depends on
-(live-probed — keep in sync if the recipe changes):
+(keep in sync if the recipe changes):
 
 1. **`searchItems` paginates by page index, not row offset.** `page` is
    1-based (`page=2&rows=1` → `start=1`), so the recipe uses `style: page`
@@ -41,7 +40,7 @@ All are read-only, no auth. Wire-shape facts the recipe depends on
    `output: json` so the paginator always sends it.
 3. **`sort` needs no helper.** Plain `sort=downloads desc` returns identical
    sorted results to Solr's `sort[]=date+desc` array syntax.
-4. **Download wire shape** (2026-12-01 probes):
+4. **Download wire shape**:
    1. `GET /download/nasa/globe_west_540.jpg` → `302` (`Location:` a
       `dn*.ca.archive.org` datanode) → final `200`,
       `Content-Type: image/jpeg`, `Content-Length: 66065`, strong nginx ETag,
@@ -54,15 +53,13 @@ All are read-only, no auth. Wire-shape facts the recipe depends on
       applies at the final hop.
    4. `fileName` values containing `/` (subdirectories) and spaces round-trip
       through the framework's `encodeURIComponent` path-template filling
-      (`%2F`, `%20`): probed on
+      (`%2F`, `%20`): e.g.
       `A2Video_The_Budgeting_Simulation.thumbs/The Budgeting Simulation_000001.jpg`
-      — fully-encoded URL returned `200` with the declared size (3554) and
-      `image/jpeg`.
+      returned `200` with the declared size (3554) and `image/jpeg`.
 5. **`accept` is deliberately omitted** on `downloadItemFile` (content type
    varies per file); the parser substitutes `*/*` for download ops.
 6. Download **executor semantics** (the `*/*` substitution, the pre-dispatch
-   missing-`saveTo` refusal) are host functionality, tested in pi-lean-host's
-   axis suite on the `google-drive` fixture — not duplicated here.
+   missing-`saveTo` refusal) are host functionality, not duplicated here.
    Download-arm calls ride the canonical resolve-op pipeline via
    `createResolveOpFn`'s `saveTo` option — `saveTo` is executor vocabulary
    (`RestGetOptions`), not a param.

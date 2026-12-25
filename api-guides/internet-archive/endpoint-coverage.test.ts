@@ -4,15 +4,15 @@
  * Live (HOST_INTEGRATION=1): parses the recipe, executes every defined
  * operation against the live endpoint, and asserts the response has the
  * expected shape. Download executor semantics (accept substitution,
- * missing-`saveTo` refusal) are host functionality — tested in pi-lean-host's
- * axis suite, not duplicated here. Co-located with the guide it tests.
+ * missing-`saveTo` refusal) are host functionality, not duplicated here.
+ * Co-located with the guide it tests.
  */
 
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
 import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
+	expectDownloadHttpError,
+	expectDownloadedFile,
 	itWhen,
 	withTempFile,
 	withTempGuideDir,
@@ -183,13 +183,11 @@ describe("Internet Archive Group C — file downloads", () => {
 				)) as {
 					file: { path: string; bytes: number; contentType: string };
 				};
-				expect(result.file).toBeTruthy();
-				expect(result.file.path).toBe(dest);
-				expect(result.file.bytes).toBe(Number(entry!.size));
+				expectDownloadedFile(result.file, dest, {
+					bytes: Number(entry!.size),
+					md5: entry!.md5,
+				});
 				expect(result.file.contentType).toBe("image/jpeg");
-				expect(createHash("md5").update(readFileSync(dest)).digest("hex")).toBe(
-					entry!.md5,
-				);
 			});
 		}),
 		60_000,
@@ -201,21 +199,17 @@ describe("Internet Archive Group C — file downloads", () => {
 			await withTempFile("ia-download-404-", "missing.jpg", async (dest) => {
 				// The redirector 302s even for missing files; the final datanode
 				// hop answers 404 — checkResponseStatus must name it.
-				const err = (await fetchOp(
-					guidesDir,
-					"downloadItemFile",
-					{ identifier: "nasa", fileName: "nonexistent-file-xyz.jpg" },
-					{ saveTo: dest },
-				).catch((e: unknown) => e)) as {
-					name?: string;
-					field?: string;
-					message?: string;
-				};
-				expect(err.name).toBe("HelperError");
-				expect(err.field).toBe("response");
-				expect(err.message).toContain("404");
-				// No file written outside the 2xx window.
-				expect(existsSync(dest)).toBe(false);
+				await expectDownloadHttpError(
+					() =>
+						fetchOp(
+							guidesDir,
+							"downloadItemFile",
+							{ identifier: "nasa", fileName: "nonexistent-file-xyz.jpg" },
+							{ saveTo: dest },
+						),
+					dest,
+					404,
+				);
 			});
 		}),
 		20_000,
