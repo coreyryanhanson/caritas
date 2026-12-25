@@ -1,22 +1,9 @@
 /**
- * Shared recipe-setup harness for co-located guide tests.
- *
- * Layer 1 — temp-dir plumbing: copies guide folders into a throwaway dir so
- * the real `apiFetch` pipeline runs against an isolated user-guides dir.
- *
- * Layer 1.5 — the resolve-op seam: `createResolveOpFn` resolves the op and
- * runs it through the canonical `resolveOpForExecution` pipeline (the exact
- * path api-fetch and /api verify ride), so auth resolution, helper dispatch
- * and transform wiring are never re-implemented per-file.
- * `createResolveOpOutcomeFn` is the same seam returning the full
- * `ResolveOpResult` for assertions that need `authOpts` or the raw outcome.
- *
- * Layer 2 — the `fetchOp` wrapper (delay, 503-retry) and per-op assertions
- * stay per-file; compose them around the helpers here.
- *
- * Not under `core/`: this is peer test plumbing, not framework code. A guide
- * imports it via a relative path (`../_shared/test-harness.js`); base code
- * never imports it.
+ * Shared recipe-test harness: temp-dir plumbing, the canonical resolve-op
+ * seam (`createResolveOpFn` / `createResolveOpOutcomeFn`), and the live gate
+ * (`itWhen`). Peer test plumbing, not framework code — guides import it via
+ * `../_shared/test-harness.js`. Harness contract and per-file rules live in
+ * `api-guides/CONTRIBUTING.md`.
  */
 
 import {
@@ -66,8 +53,7 @@ function copyDomains(guidesDir: string, ...domains: string[]): void {
 
 export interface TempDirs {
 	/** Temp guides dir for the fetch/resolve helpers. Vitest's test context
-	 *  is the withTempDirs body's SECOND argument (see its JSDoc), not a
-	 *  member here. */
+	 *  is the test body's SECOND argument, not a member here. */
 	guidesDir: string;
 }
 
@@ -173,10 +159,9 @@ type TempBody = (
 
 /**
  * Run a test body against temp copies of the given guide folders. Always
- * runs (no HOST_INTEGRATION gate) — use for bare-CI pins that exercise the
- * harness plumbing without network. Live tests use `withTempDirs`.
- * Vitest's test context (e.g. for `ctx.skip()`) is forwarded as the second
- * argument when the harness runs the body.
+ * runs when invoked; `itWhen` skips live tests in bare CI before the wrapper
+ * is called. Vitest's test context (e.g. for `ctx.skip()`) is forwarded as
+ * the second argument when the harness runs the body.
  */
 export function withTempGuideDir(
 	...domainsToCopy: string[]
@@ -197,23 +182,14 @@ export function withTempGuideDir(
 	};
 }
 
-/**
- * Live-gated temp-dir wrapper: same as `withTempGuideDir`, but a no-op when
- * `HOST_INTEGRATION !== "1"`, so bare CI skips the live path without touching
- * the filesystem.
- */
-export function withTempDirs(
-	...domainsToCopy: string[]
-): (fn: TempBody) => (...args: unknown[]) => Promise<void> {
-	if (!HOST_INTEGRATION) return () => async () => {};
-	return withTempGuideDir(...domainsToCopy);
-}
+/** Alias for `withTempGuideDir`, retained for live-test call sites. */
+export const withTempDirs = withTempGuideDir;
 
 /**
  * Run a test body against a download destination: a throwaway directory plus
  * a file path inside it (the file itself is not created — the executor writes
  * it). Tears the directory down when the body settles. For use inside a
- * `withTempDirs`/`withTempGuideDir` body.
+ * `withTempGuideDir` body.
  */
 export async function withTempFile(
 	prefix: string,

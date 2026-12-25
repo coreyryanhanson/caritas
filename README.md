@@ -55,6 +55,7 @@ api-guides/<slug(shortName)>/
 ├── helper.ts                      ← optional; a transform the recipe can't express
 ├── endpoint-coverage.test.ts      ← live coverage; runs under HOST_INTEGRATION=1
 ├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
+├── guide.test.ts                  ← optional bare-CI recipe contract pins
 ├── helper.test.ts / transform.test.ts  ← present iff helper.ts exists
 └── spec/                          ← optional cached docs (local dev only, gitignored)
 ```
@@ -128,26 +129,19 @@ probing; cite a docs URL on every operation row.
 
 ### Test tiers
 
-Two-tier by design:
-
-- **Per-PR (fast, gated, no network):** `npm run test:ci` —
-  `__tests__/all-guides-parse.test.ts` parses every recipe via
-  `parseApiGuide` and loads them through the real guide loader, plus the
-  mocked-transport `helper.test.ts` / `transform.test.ts` files and the
-  `__tests__/` harness pins. A recipe that breaks parsing, folder identity
-  or helper wiring fails fast here.
+- **Per-PR (fast, gated, no network):** `npm run test:ci` — always-on
+  parse, loader, structure, and mocked-transport tests all run; live tests
+  skip unless `HOST_INTEGRATION=1`.
 - **Nightly (slow, non-gating, live):** `HOST_INTEGRATION=1 npm test` —
   runs every `endpoint-coverage.test.ts` against the real endpoints. **Red
-  is a drift signal, not a gate.** A failing nightly means an upstream API
-  drifted, not that a PR is blocked.
+  is a drift signal, not a gate.**
 
-The live gate lives in `api-guides/_shared/test-harness.ts`: `itWhen` is
-`it.skip` unless `HOST_INTEGRATION=1`, so bare CI is no-network by
-construction — no extra skip logic needed.
+The harness contract (temp dirs, resolve-op seam, per-file wrappers) is in
+[`api-guides/CONTRIBUTING.md`](api-guides/CONTRIBUTING.md#test-harness-shared-plumbing-per-file-assertions).
 
 ```bash
 npm test                       # full suite (live tests skip without HOST_INTEGRATION=1)
-npm run test:ci                # fast, deterministic, no network
+npm run test:ci                # CI tier — same, no network
 HOST_INTEGRATION=1 npm test    # live tier — real network calls
 npx vitest run api-guides/boletin-oficial-del-estado/helper.test.ts   # one file
 ```

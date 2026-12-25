@@ -39,8 +39,9 @@ api-guides/<slug(shortName)>/
 
 **Test wiring:** `vitest.config.ts` includes `["api-guides/**/*.test.ts", "__tests__/**/*.test.ts"]`,
 so every co-located `*.test.ts` is picked up automatically — no central
-registration. `npm run test:ci` runs them; bare CI skips the live ones
-(they're `it.skip` unless `HOST_INTEGRATION=1`).
+registration. `npm run test:ci` (same as `npm test`) runs every file; live
+`itWhen` tests are `it.skip` unless `HOST_INTEGRATION=1`, so bare CI runs the
+always-on parse/structure/helper tests without network.
 
 ## Test files, by job
 
@@ -150,10 +151,9 @@ The `boletin-oficial-del-estado` recipe-setup pattern is reusable verbatim. Impo
 temp-dir plumbing from
 [`_shared/test-harness.ts`](./_shared/test-harness.ts):
 
-- **`withTempDirs(...domains)(fn)`** — copies the named guide folders (by `slug(shortName)` dir name) into a temp dir and runs the body against it. No-op unless `HOST_INTEGRATION=1`.
-- **`withTempGuideDir(...domains)(fn)`** — same, ungated: for bare-CI pins that
-  run without network.
-- **`withTempFile(prefix, fileName, fn)`** — a throwaway directory plus a destination path inside it for a download op's `saveTo` (the file itself is not created — the executor writes it). For use inside a `withTempDirs`/`withTempGuideDir` body.
+- **`withTempGuideDir(...domains)(fn)`** — copies the named guide folders (by `slug(shortName)` dir name) into a temp dir and runs the body against it. Use it for bare-CI pins; live tests are skipped by `itWhen` before the wrapper runs.
+- **`withTempDirs(...domains)(fn)`** — alias of `withTempGuideDir`, retained for live-test call sites.
+- **`withTempFile(prefix, fileName, fn)`** — a throwaway directory plus a destination path inside it for a download op's `saveTo` (the file itself is not created — the executor writes it). For use inside a `withTempGuideDir` body.
 - **`createResolveOpFn(domain)`** — the resolve-op pipeline: every guide's
   live ops ride this, including auth resolution, download ops' `saveTo`, and
   paginate `gatherAll`.
@@ -178,8 +178,9 @@ temp-dir plumbing between sibling test files is not base-code coupling.
   (`restGet` vs `paginate`, `itemsPath`, rate limits) and cannot be
   shared.
 
-A new guide imports `withTempDirs` (and `withTempFile` for download ops),
-`createResolveOpFn`, and `itWhen` from
+A new guide imports `withTempDirs` (or `withTempGuideDir` for bare-CI pins,
+plus `withTempFile` for download ops), `createResolveOpFn` (or
+`createResolveOpOutcomeFn`), and `itWhen` from
 `../_shared/test-harness.js`, then swaps the domain + per-op assertions.
 See `boletin-oficial-del-estado/endpoint-coverage.test.ts` for the reference shape.
 
