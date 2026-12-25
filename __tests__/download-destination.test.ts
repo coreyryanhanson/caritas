@@ -1,8 +1,7 @@
 /**
- * Bare-CI pin: a download-class op called without `saveTo` is refused
- * before dispatch (no network, no secrets). Exercises the harness's
- * `opts.saveTo` seam against the host's pre-dispatch destination check —
- * the same structured `HelperError` api-fetch surfaces.
+ * Bare-CI pin: the host's pre-dispatch missing-`saveTo` refusal reached
+ * through `createResolveOpFn` (no network, no secrets) — the same
+ * structured `HelperError` api-fetch surfaces.
  */
 
 import { expect, it } from "vitest";

@@ -36,6 +36,16 @@ describe("all caritas recipes parse against pi-lean-host", () => {
 		expect(guideDomains.length).toBeGreaterThanOrEqual(4);
 	});
 
+	it("google-drive claims its namespace domain and discovery alias", () => {
+		const guidePath = join(GUIDES_DIR, "google-drive", "guide.md");
+		const result = parseApiGuide(readFileSync(guidePath, "utf-8"), {
+			file: guidePath,
+			filename: "google-drive",
+		});
+		if (!result.ok) throw new Error(result.error.field);
+		expect(result.guide.domains).toEqual(["google-drive", "drive.google.com"]);
+	});
+
 	// The real loader, not parseApiGuide per file: it catches folder-identity
 	// divergence (a guide whose folder ≠ slug(shortName)) and quarantines
 	// malformed guides — a parse-refused guide silently vanishes from

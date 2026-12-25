@@ -31,6 +31,8 @@ const DIR = "google-drive";
 const DOMAIN = "google-drive";
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const mediaType = (value: string) =>
+	value.split(";")[0]?.trim().toLowerCase() ?? "";
 
 // ── Per-recipe fetch helpers ────────────────────────────────────────
 
@@ -294,12 +296,22 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 	);
 
 	itWhen(
-		"drivesList + drivesGet walk a real shared drive (skip when the account has none)",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		"drivesList lists shared drives",
+		withTempDirs(DIR)(async ({ guidesDir }) => {
 			const list = (await fetchOp(guidesDir, "drivesList")) as {
 				data: { drives: { id: string }[] };
 			};
 			expect(Array.isArray(list.data.drives)).toBe(true);
+		}),
+		60_000,
+	);
+
+	itWhen(
+		"drivesGet fetches a real shared drive (skip when the account has none)",
+		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+			const list = (await fetchOp(guidesDir, "drivesList")) as {
+				data: { drives: { id: string }[] };
+			};
 			const driveId = list.data.drives[0]?.id;
 			if (!driveId) {
 				ctx?.skip("account has no shared drives — drivesGet unverifiable");
@@ -314,12 +326,22 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 	);
 
 	itWhen(
-		"appsList + appsGet walk a real app ID (skip when the token exposes none)",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		"appsList lists apps visible to the token",
+		withTempDirs(DIR)(async ({ guidesDir }) => {
 			const list = (await fetchOp(guidesDir, "appsList")) as {
 				data: { items: { id: string }[] };
 			};
 			expect(Array.isArray(list.data.items)).toBe(true);
+		}),
+		60_000,
+	);
+
+	itWhen(
+		"appsGet fetches a real app ID (skip when the token exposes none)",
+		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+			const list = (await fetchOp(guidesDir, "appsList")) as {
+				data: { items: { id: string }[] };
+			};
 			const appId = list.data.items[0]?.id;
 			if (!appId) {
 				ctx?.skip("appsList returned no items — appsGet unverifiable");
@@ -351,7 +373,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 	);
 
 	itWhen(
-		"commentsGet / repliesList / repliesGet walk a real comment (skip when no file has comments)",
+		"commentsGet and repliesList walk a real comment (skip when no file has comments)",
 		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
 			const fixture = await findCommentedFile(guidesDir);
 			if (!fixture) {
@@ -369,17 +391,24 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 				commentId: fixture.commentId,
 			})) as { data: { replies: unknown[] } };
 			expect(Array.isArray(replies.data.replies)).toBe(true);
+		}),
+		300_000,
+	);
 
-			if (fixture.replyId) {
-				const reply = (await fetchOp(guidesDir, "repliesGet", {
-					fileId: fixture.fileId,
-					commentId: fixture.commentId,
-					replyId: fixture.replyId,
-				})) as { data: { id: string } };
-				expect(reply.data.id).toBe(fixture.replyId);
-			} else {
-				ctx?.skip("comment has no replies — repliesGet unverifiable");
+	itWhen(
+		"repliesGet fetches a real reply (skip when no comment has replies)",
+		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+			const fixture = await findCommentedFile(guidesDir);
+			if (!fixture?.replyId) {
+				ctx?.skip("no comment with replies in the account's first page");
+				return;
 			}
+			const reply = (await fetchOp(guidesDir, "repliesGet", {
+				fileId: fixture.fileId,
+				commentId: fixture.commentId,
+				replyId: fixture.replyId,
+			})) as { data: { id: string } };
+			expect(reply.data.id).toBe(fixture.replyId);
 		}),
 		300_000,
 	);
@@ -408,9 +437,11 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				expect(createHash("md5").update(readFileSync(dest)).digest("hex")).toBe(
 					file.md5,
 				);
-				// Assert consistency with the metadata record, not a hardcoded
-				// literal, so a different smallest fixture file still passes.
-				expect(result.file.contentType).toBe(file.mimeType);
+				// Compare media types only — the raw Content-Type header may carry
+				// parameters such as charset.
+				expect(mediaType(result.file.contentType)).toBe(
+					mediaType(file.mimeType),
+				);
 			});
 		}),
 		120_000,
@@ -435,7 +466,9 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				// Revision content may legitimately differ from the current blob
 				// (edited file), so assert the stream, not byte equality.
 				expect(result.file.bytes).toBeGreaterThan(0);
-				expect(result.file.contentType).toBe(file.mimeType);
+				expect(mediaType(result.file.contentType)).toBe(
+					mediaType(file.mimeType),
+				);
 			});
 		}),
 		120_000,
@@ -462,7 +495,7 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 				expect(result.file.path).toBe(dest);
 				expect(result.file.bytes).toBeGreaterThan(0);
 				expect(result.file.bytes).toBe(statSync(dest).size);
-				expect(result.file.contentType).toBe("text/plain");
+				expect(mediaType(result.file.contentType)).toBe("text/plain");
 			});
 		}),
 		120_000,
