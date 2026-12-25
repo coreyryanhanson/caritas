@@ -148,11 +148,15 @@ temp-dir plumbing from
 [`_shared/test-harness.ts`](./_shared/test-harness.ts):
 
 - **`withTempDirs(...domains)(fn)`** — copies the named guide folders (by `slug(shortName)` dir name) into a temp dir and runs the body against it. No-op unless `HOST_INTEGRATION=1`.
-- **`withTempFile(prefix, fileName, fn)`** — a throwaway directory plus a destination path inside it for a download op's `saveTo` (the file itself is not created — the executor writes it). For use inside a `withTempDirs` body.
-- **`createFetchOp(domain)`** — the generic `fetchOp` bootstrap: load the
-  recipe, dispatch on `op.via` (`paginate` → `paginate`, else `restGet`).
-- **`createResolveOpFn(domain)`** — the resolve-op pipeline: keyed guides'
-  live ops, and any download op's `saveTo`, ride this instead.
+- **`withTempGuideDir(...domains)(fn)`** — same, ungated: for bare-CI pins that
+  run without network.
+- **`withTempFile(prefix, fileName, fn)`** — a throwaway directory plus a destination path inside it for a download op's `saveTo` (the file itself is not created — the executor writes it). For use inside a `withTempDirs`/`withTempGuideDir` body.
+- **`createFetchOp(domain)`** — the no-auth bootstrap: loads the recipe and
+  runs the op through the resolve-op pipeline. Refuses oauth2 guides; warns
+  once on static-key guides.
+- **`createResolveOpFn(domain)`** — the resolve-op pipeline: keyed and oauth2
+  guides' live ops, and any download op's `saveTo`/`gatherAll`, ride this
+  instead.
 - **`itWhen`** — the `HOST_INTEGRATION ? it : it.skip` gate.
 
 `_shared/test-harness.ts` is **peer test plumbing, not framework code**.

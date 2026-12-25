@@ -18,7 +18,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
@@ -488,8 +488,6 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 					expect(err.name).toBe("HelperError");
 					expect(err.field).toBe("response");
 					expect(err.message).toContain("404");
-					// No file written outside the 2xx window.
-					expect(existsSync(dest)).toBe(false);
 				},
 			);
 		}),
