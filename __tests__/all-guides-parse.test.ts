@@ -6,11 +6,10 @@
  * tests (`transform.test.ts`, `helper.test.ts`) live alongside each recipe.
  */
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadApiGuidesFromDir } from "pi-lean-host/core/guide-catalog.js";
-import { parseApiGuide } from "pi-lean-host/core/parse-api-guide.js";
 import { describe, expect, it } from "vitest";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -30,53 +29,33 @@ function discoverGuides(): string[] {
 }
 
 const guideDomains = discoverGuides();
+const { guides, malformed } = loadApiGuidesFromDir(GUIDES_DIR);
 
 describe("all caritas recipes parse against pi-lean-host", () => {
 	it(`discovers ${guideDomains.length} recipes in api-guides/`, () => {
-		expect(guideDomains.length).toBeGreaterThanOrEqual(4);
+		expect(guideDomains.length).toBeGreaterThan(0);
 	});
 
-	it("google-drive claims its namespace domain and discovery alias", () => {
-		const guidePath = join(GUIDES_DIR, "google-drive", "guide.md");
-		const result = parseApiGuide(readFileSync(guidePath, "utf-8"), {
-			file: guidePath,
-			filename: "google-drive",
-		});
-		if (!result.ok) throw new Error(result.error.field);
-		expect(result.guide.domains).toEqual(["google-drive", "drive.google.com"]);
-	});
-
-	// The real loader, not parseApiGuide per file: it catches folder-identity
-	// divergence (a guide whose folder ≠ slug(shortName)) and quarantines
-	// malformed guides — a parse-refused guide silently vanishes from
-	// api-fetch, so that must fail here, not at call time.
+	// The real loader catches folder-identity divergence (folder ≠
+	// slug(shortName)) and quarantines malformed guides — a parse-refused guide
+	// silently vanishes from api-fetch, so that must fail here, not at call time.
 	it("every guide loads through the real loader (nothing malformed)", () => {
-		const { guides, malformed } = loadApiGuidesFromDir(GUIDES_DIR);
 		expect(
-			malformed.map(({ filename }) => filename),
+			malformed.map(
+				({ filename, error }) =>
+					`${filename}: ${error.field} — expected ${error.expected}, found ${error.found}${error.fix ? `\n  Fix: ${error.fix}` : ""}`,
+			),
 			"malformed guides (they silently vanish from api-fetch)",
 		).toEqual([]);
-		expect(Object.keys(guides).length).toBeGreaterThan(0);
+		expect(Object.keys(guides).sort()).toEqual(guideDomains);
 	});
 
-	for (const domain of guideDomains) {
+	for (const [domain, guide] of Object.entries(guides)) {
 		it(`${domain} parses cleanly`, () => {
-			const guidePath = join(GUIDES_DIR, domain, "guide.md");
-			const raw = readFileSync(guidePath, "utf-8");
-			const result = parseApiGuide(raw, { file: guidePath, filename: domain });
-
-			if (!result.ok) {
-				throw new Error(
-					`${domain}: ${result.error.field} — expected ${result.error.expected}, found ${result.error.found}${result.error.fix ? `\n  Fix: ${result.error.fix}` : ""}`,
-				);
-			}
-
-			expect(result.guide.apiHost).toBeTruthy();
-			expect(result.guide.operations.length).toBeGreaterThan(0);
-			expect(["none", "static-key", "oauth2"]).toContain(
-				result.guide.auth.kind,
-			);
-			for (const op of result.guide.operations) {
+			expect(guide.apiHost).toBeTruthy();
+			expect(guide.operations.length).toBeGreaterThan(0);
+			expect(["none", "static-key", "oauth2"]).toContain(guide.auth.kind);
+			for (const op of guide.operations) {
 				expect(["restGet", "paginate"]).toContain(op.via);
 				expect(op.path).toMatch(/^\//);
 			}

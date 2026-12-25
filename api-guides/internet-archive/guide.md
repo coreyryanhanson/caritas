@@ -70,7 +70,7 @@ operations:
       fileName:
         description: The file's name within the item, exactly as listed in the metadata `files[]` array (e.g. globe_west_540.jpg). Subdirectory names and spaces are accepted (URL-encoded automatically).
 ---
-# Internet Archive — Item Metadata API (G10: non-list single resource)
+# Internet Archive — Item Metadata API (non-list single resource)
 
 The Internet Archive metadata API exposes item metadata with **no auth**.
 
@@ -149,13 +149,11 @@ Wire shape (probed 2026-12-01):
   `User-Agent` (the transport sends one) and to pace bulk downloads —
   serial `downloadItemFile` calls, honor `429` + `Retry-After`.
 
-## How G10 fires
+## Recipe shape
 
 There is **no list op and no pagination at all** — a single resource fetch with
-an embedded `files[]` array. This stresses the assumption "an API guide op
-returns a paginated list": `restGet` without `paginate` is the correct shape.
-Scalar typing is **mixed** (`created` is an epoch **int**, other fields are
-strings) — `parseResponse` field coercion must not assume uniform typing.
+an embedded `files[]` array. Scalar typing is **mixed** (`created` is an epoch
+**int**, other fields are strings).
 
 ## Terms
 

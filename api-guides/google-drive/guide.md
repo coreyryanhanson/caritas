@@ -16,8 +16,8 @@ shortName: Google Drive
 apiHost: https://www.googleapis.com/drive/v3
 docs: https://developers.google.com/workspace/drive/api/reference/rest/v3
 verified: "2026-12-01"
-# 20 pages × pageSize 1000 (the API max): shared drives can exceed 10⁵ files,
-# so default walks must be able to drain a real listing.
+# 20,000-item ceiling: up to 200 pages at default pageSize 100, or 20 pages
+# at the API max pageSize 1000. Shared drives can exceed 10⁵ files.
 gatherAllMax: 20000
 
 auth:

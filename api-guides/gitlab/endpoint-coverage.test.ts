@@ -13,16 +13,16 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "gitlab.com";
 
-// Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper —
+// Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper —
 // GitLab needs no pacing/retry/auth overlay, and each test issues 1 request).
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // Stable public GitLab.com targets (gitlab-org/gitlab, id 278964).
 const PROJECT_ID = 278964;
@@ -44,6 +44,9 @@ async function authFor(guidesDir: string) {
 	const match = findGuidesByDomain(DOMAIN).find(({ guide }) =>
 		guide.operations.some((o) => o.name === "getAuthenticatedUser"),
 	)!;
+	if (match.guide.auth.kind !== "static-key") {
+		throw new Error("expected static-key auth for gitlab");
+	}
 	const res = resolveSecretHeaders(match.guide.auth, DOMAIN);
 	expect(res.absentRequired).toEqual([]);
 	expect(res.headers["Authorization"]).toBeTruthy();
@@ -109,7 +112,9 @@ describe("GitLab live integration smoke", () => {
 
 			const guide = loaded.guides["gitlab"]!;
 			expect(guide.apiHost).toBe("https://gitlab.com");
-			expect(guide.auth.kind).toBe("static-key");
+			if (guide.auth.kind !== "static-key") {
+				throw new Error("expected static-key auth");
+			}
 			expect(guide.auth.secretRefs).toEqual({
 				Authorization: { secret: "api_key", prefix: "Bearer ", optional: true },
 			});

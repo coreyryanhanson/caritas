@@ -13,7 +13,7 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
@@ -21,9 +21,9 @@ import {
 const DIR = "wayback-cdx-server";
 const DOMAIN = "archive.org";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper) ──
 
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 const CDX_FIELDS = [
 	"urlkey",

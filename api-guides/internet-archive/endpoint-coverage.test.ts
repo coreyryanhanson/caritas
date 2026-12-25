@@ -138,7 +138,10 @@ describe("Internet Archive Group B — Search API", () => {
 			expect(result.items.length).toBeGreaterThan(0);
 			// Non-increasing `downloads` proves the server applied the sort —
 			// an ignored sort param would fail this, not just the length check.
-			const downloads = result.items.map((item) => item.downloads);
+			const downloads = result.items
+				.map((item) => item.downloads)
+				.filter((n): n is number => typeof n === "number");
+			expect(downloads.length).toBeGreaterThan(1);
 			expect(downloads.every((n, i) => i === 0 || downloads[i - 1]! >= n)).toBe(
 				true,
 			);

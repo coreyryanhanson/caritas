@@ -31,6 +31,7 @@ api-guides/<slug(shortName)>/
 ├── helper.ts                      ← optional; present when a guide needs a transform
 ├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
 ├── endpoint-coverage.test.ts      ← live coverage; HOST_INTEGRATION=1-gated
+├── guide.test.ts                  ← optional bare-CI recipe contract pins
 ├── helper.test.ts                 ← only present when helper.ts exists
 └── spec/                          ← optional cached docs reference (gitignored
                                      from the npm tarball, local dev only)
@@ -41,7 +42,7 @@ so every co-located `*.test.ts` is picked up automatically — no central
 registration. `npm run test:ci` runs them; bare CI skips the live ones
 (they're `it.skip` unless `HOST_INTEGRATION=1`).
 
-## Two test files, two jobs
+## Test files, by job
 
 - **`endpoint-coverage.test.ts`** — parses the recipe, executes **every**
   defined operation against the live endpoint, asserts each response has
@@ -52,6 +53,8 @@ registration. `npm run test:ci` runs them; bare CI skips the live ones
 - **`helper.test.ts`** — bare-CI transform checks (run every commit)
   **plus** `HOST_INTEGRATION=1`-gated live compose tests. Present whenever
   `helper.ts` exists; absent otherwise.
+- **`guide.test.ts`** — optional bare-CI pin for recipe-contract details
+  that need a focused test (e.g. domain aliases).
 
 ## When to add a `helper.ts`
 
@@ -151,12 +154,9 @@ temp-dir plumbing from
 - **`withTempGuideDir(...domains)(fn)`** — same, ungated: for bare-CI pins that
   run without network.
 - **`withTempFile(prefix, fileName, fn)`** — a throwaway directory plus a destination path inside it for a download op's `saveTo` (the file itself is not created — the executor writes it). For use inside a `withTempDirs`/`withTempGuideDir` body.
-- **`createFetchOp(domain)`** — the no-auth bootstrap: loads the recipe and
-  runs the op through the resolve-op pipeline. Refuses oauth2 guides; warns
-  once on static-key guides.
-- **`createResolveOpFn(domain)`** — the resolve-op pipeline: keyed and oauth2
-  guides' live ops, and any download op's `saveTo`/`gatherAll`, ride this
-  instead.
+- **`createResolveOpFn(domain)`** — the resolve-op pipeline: every guide's
+  live ops ride this, including auth resolution, download ops' `saveTo`, and
+  paginate `gatherAll`.
 - **`itWhen`** — the `HOST_INTEGRATION ? it : it.skip` gate.
 
 `_shared/test-harness.ts` is **peer test plumbing, not framework code**.
@@ -169,15 +169,14 @@ temp-dir plumbing between sibling test files is not base-code coupling.
 - A per-file `fetchOp` **wrapper** when a domain needs pacing, 503-retry,
   or similar (e.g. `openlibrary.org` 400ms pacing,
   `musicbrainz.org`/`api.gbif.org` 503-retry). Compose it around
-  `createFetchOp`. The wrapper encodes domain-specific shape and cannot
-  be shared. Auth resolution is shared, not per-file: keyed guides run
-  live ops through `createResolveOpFn`.
+  `createResolveOpFn`. The wrapper encodes domain-specific shape and cannot
+  be shared.
 - The per-op assertions. These encode domain-specific response shape
   (`restGet` vs `paginate`, `itemsPath`, rate limits) and cannot be
   shared.
 
 A new guide imports `withTempDirs` (and `withTempFile` for download ops),
-`createFetchOp` or `createResolveOpFn`, and `itWhen` from
+`createResolveOpFn`, and `itWhen` from
 `../_shared/test-harness.js`, then swaps the domain + per-op assertions.
 See `boletin-oficial-del-estado/endpoint-coverage.test.ts` for the reference shape.
 

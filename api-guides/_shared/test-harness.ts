@@ -4,12 +4,10 @@
  * Layer 1 — temp-dir plumbing: copies guide folders into a throwaway dir so
  * the real `apiFetch` pipeline runs against an isolated user-guides dir.
  *
- * Layer 1.5 — the resolve-op seam: `createFetchOp` and `createResolveOpFn`
- * resolve the op and run it through the canonical `resolveOpForExecution`
- * pipeline (the exact path api-fetch and /api verify ride), so auth
- * resolution, helper dispatch and transform wiring are never re-implemented
- * per-file. `createFetchOp` is the no-auth bootstrap; `createResolveOpFn` is
- * used by keyed, oauth2 and download guides.
+ * Layer 1.5 — the resolve-op seam: `createResolveOpFn` resolves the op and
+ * runs it through the canonical `resolveOpForExecution` pipeline (the exact
+ * path api-fetch and /api verify ride), so auth resolution, helper dispatch
+ * and transform wiring are never re-implemented per-file.
  *
  * Layer 2 — the `fetchOp` wrapper (delay, 503-retry) and per-op assertions
  * stay per-file; compose them around the helpers here.
@@ -118,48 +116,6 @@ async function runPipeline(
 		throw new Error(`${op.name}: pipeline rejected — ${res.reason}: ${detail}`);
 	}
 	return res.result;
-}
-
-/**
- * Generic fetchOp bootstrap: load the recipe from `guidesDir`, find the named
- * op, and run it through the canonical resolve-op pipeline. Encodes no domain
- * shape; for delay/retry, compose a per-file wrapper around the returned
- * function — do NOT add options here.
- *
- * OAuth2 guides are refused: their ops always need resolved auth, so the
- * no-auth bootstrap would send unauthenticated requests that read like
- * server-side rate limiting. Static-key guides warn once and still run
- * through the pipeline (optional keys resolve when provisioned).
- */
-export function createFetchOp(
-	domain: string,
-): (
-	guidesDir: string,
-	name: string,
-	params?: Record<string, unknown>,
-) => Promise<unknown> {
-	let keyedWarned = false;
-	return async (guidesDir, name, params = {}) => {
-		const match = await findGuideOp(guidesDir, domain, name);
-		if (match.guide.auth.kind === "oauth2") {
-			throw new Error(
-				`op ${name} on oauth2 guide ${domain} went through the no-auth createFetchOp bootstrap — use createResolveOpFn`,
-			);
-		}
-		if (match.guide.auth.kind === "static-key" && !keyedWarned) {
-			keyedWarned = true;
-			console.warn(
-				`⚠ createFetchOp dispatched op ${name} on keyed guide ${domain} — optional keys resolve through the pipeline when provisioned`,
-			);
-		}
-		return runPipeline(match.guide, match.op, match.dirName, {
-			userParams: params,
-			// Live tier is always fresh — a module-level transport cache
-			// could otherwise feed this test a ≤60s-stale body warmed by
-			// an earlier test in the same vitest process.
-			fresh: true,
-		});
-	};
 }
 
 /**

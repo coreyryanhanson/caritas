@@ -13,7 +13,7 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
@@ -22,7 +22,7 @@ const DOMAIN = "ncbi.nlm.nih.gov"; // routing domain (the dir is eutils.ncbi.nlm
 
 // The routing domain is `ncbi.nlm.nih.gov` (guide.domains[0]) — api-fetch and
 // the harness route by that, not by the dir name (`eutils.ncbi.nlm.nih.gov`).
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // A real, permanent PMID (records are never deleted from PubMed).
 const PMID = 42580705;
@@ -49,7 +49,9 @@ describe("PubMed E-utilities live integration smoke", () => {
 			expect(guide.apiHost).toBe(
 				"https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
 			);
-			expect(guide.auth.kind).toBe("static-key");
+			if (guide.auth.kind !== "static-key") {
+				throw new Error("expected static-key auth");
+			}
 			expect(guide.auth.secretQueryRefs).toEqual({
 				api_key: { secret: "api_key", optional: true },
 			});

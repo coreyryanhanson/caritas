@@ -83,7 +83,9 @@ a divergent folder routes the guide to malformed). The spread covers
 (`authorization_code` with refresh tokens). `boletin-oficial-del-estado` is
 the reference template for no-auth guides; `github`,
 `coingecko`, and `etherscan` are the keyed references; `google-drive` is
-the oauth2 reference.
+the oauth2 reference; `internet-archive` (and `google-drive`’s export op)
+are the download references — see
+[`Declaring a download op`](api-guides/CONTRIBUTING.md#declaring-a-download-op).
 
 ---
 

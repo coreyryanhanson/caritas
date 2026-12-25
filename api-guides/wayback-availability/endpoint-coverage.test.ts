@@ -18,16 +18,16 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "archive.org"; // shared with the Item Metadata guide!
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper) ──
 
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // ═══════════════════════════════════════════════════════════════════
 // Parsing baseline

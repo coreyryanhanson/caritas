@@ -12,7 +12,7 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
@@ -20,9 +20,9 @@ import {
 const DIR = "federal-register";
 const DOMAIN = "federalregister.gov";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper) ──
 
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // Known-good, slash-free IDs probed live (2026-08). Document/PI numbers are
 // real records; the image identifier comes from document 2026-11091's

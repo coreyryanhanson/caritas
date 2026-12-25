@@ -13,16 +13,16 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "arxiv.org";
 
-// Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper —
+// Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper —
 // arXiv needs no pacing/retry/auth overlay, and each test issues 1 request).
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // A real arXiv ID (permanent — abstracts never age out).
 const KNOWN_ID = "cond-mat/0011267";

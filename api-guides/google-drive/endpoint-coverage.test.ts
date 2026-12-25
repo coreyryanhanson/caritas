@@ -43,8 +43,7 @@ const MY_DRIVE_SCOPE = {
 
 // ── Per-recipe fetch helpers ────────────────────────────────────────
 
-// OAuth2 guide: every op rides the canonical resolve-op pipeline (auth
-// resolution inside), never the no-auth createFetchOp bootstrap.
+// Every op rides the canonical resolve-op pipeline (auth resolution inside).
 const _resolveOp = createResolveOpFn(DOMAIN);
 
 /** Paced resolve-op fetch (Google-side burst gating — see header). */

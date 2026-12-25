@@ -74,6 +74,7 @@ api-guides/<slug(shortName)>/
 ├── helper.ts                      ← optional; param or response transform
 ├── helper.test.ts / transform.test.ts  ← present iff helper.ts exists
 ├── endpoint-coverage.test.ts      ← live coverage; HOST_INTEGRATION=1-gated
+├── guide.test.ts                  ← optional bare-CI recipe contract pins
 ├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
 └── spec/                          ← optional cached docs (local dev only)
 api-guides/_shared/                ← peer test plumbing, NOT framework code
@@ -85,7 +86,7 @@ __tests__/all-guides-parse.test.ts ← per-PR parse gate over every recipe
 `api-guides/_shared/` is **peer test plumbing, not framework code**. Framework
 code never imports it; guides reach it via the relative path
 `../_shared/test-harness.js`. Reuse `withTempDirs`, `withTempGuideDir`,
-`withTempFile`, `createFetchOp`, `createResolveOpFn`, `itWhen` from there. Keep per-file: any `fetchOp` wrapper that adds pacing / 503-retry,
+`withTempFile`, `createResolveOpFn`, `itWhen` from there. Keep per-file: any `fetchOp` wrapper that adds pacing / 503-retry,
 and the per-op assertions (these encode domain shape).
 
 ## Authoring a guide (read CONTRIBUTING.md first)

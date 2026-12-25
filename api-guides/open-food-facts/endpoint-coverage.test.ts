@@ -23,7 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
@@ -53,7 +53,7 @@ async function with503Retry<T>(fn: () => Promise<T>): Promise<T> {
 	}
 }
 
-const _fetch = createFetchOp(DOMAIN);
+const _fetch = createResolveOpFn(DOMAIN);
 
 async function fetchOp(
 	guidesDir: string,

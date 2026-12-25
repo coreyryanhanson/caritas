@@ -12,14 +12,14 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "musicbrainz.org";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; delay+retry wrapper stays here) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; delay+retry wrapper stays here) ──
 
 // MusicBrainz enforces a 1 req/sec rate limit for anonymous clients. The
 // pipeline sends a descriptive UA (satisfies the UA requirement), but pace the
@@ -34,7 +34,7 @@ async function isBusy503(e: unknown): Promise<boolean> {
 	return e instanceof HelperError && e.message.includes("Unexpected HTTP 503");
 }
 
-const _fetch = createFetchOp(DOMAIN);
+const _fetch = createResolveOpFn(DOMAIN);
 
 async function fetchOp(
 	guidesDir: string,

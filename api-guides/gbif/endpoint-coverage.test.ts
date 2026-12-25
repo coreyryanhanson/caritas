@@ -12,7 +12,7 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
@@ -20,13 +20,13 @@ import {
 const DIR = "gbif";
 const DOMAIN = "gbif.org";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; delay+retry wrapper stays here) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; delay+retry wrapper stays here) ──
 
 // GBIF has no strict anonymous rate limit; a small delay keeps the 37-op live
 // sweep polite without slowing it meaningfully.
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const _fetch = createFetchOp(DOMAIN);
+const _fetch = createResolveOpFn(DOMAIN);
 
 async function fetchOp(
 	guidesDir: string,

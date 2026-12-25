@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
@@ -25,13 +25,13 @@ import {
 const DIR = "frost-server-sensorthings";
 const DOMAIN = "airquality-frost.k8s.ilt-dmz.iosb.fraunhofer.de";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; pacing stays here) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; pacing stays here) ──
 
 // Fraunhofer's public research instance has no published anonymous rate
 // limit; a small delay keeps the 42-op live sweep polite.
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const _fetch = createFetchOp(DOMAIN);
+const _fetch = createResolveOpFn(DOMAIN);
 
 async function fetchOp(
 	guidesDir: string,

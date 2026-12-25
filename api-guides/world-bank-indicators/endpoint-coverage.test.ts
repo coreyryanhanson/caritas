@@ -13,16 +13,16 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
 
 const DIR = "world-bank-indicators";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper) ──
 
-const fetchOp = createFetchOp("worldbank.org");
+const fetchOp = createResolveOpFn("worldbank.org");
 
 // ═══════════════════════════════════════════════════════════════════
 // Baseline: parse, sources first page

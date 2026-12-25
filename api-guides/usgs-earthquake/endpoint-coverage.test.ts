@@ -10,7 +10,7 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
@@ -18,9 +18,9 @@ import {
 const DOMAIN = "earthquake.usgs.gov";
 const DIR = "usgs-earthquake";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper) ──
 
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // ═══════════════════════════════════════════════════════════════════
 // Baseline: parse + recipe shape

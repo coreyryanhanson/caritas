@@ -14,7 +14,7 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
 	withTempDirs,
 } from "../_shared/test-harness.js";
@@ -22,9 +22,9 @@ import {
 const DIR = "ecb-data-portal";
 const DOMAIN = "ecb.europa.eu";
 
-// Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper —
+// Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper —
 // ECB needs no pacing/retry/auth overlay, and each test issues 1 request).
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // A stable, bounded EXR (exchange-rate) query: two currencies against EUR,
 // one month window — small, fast, and returns >1 series so `Series` is an array.
