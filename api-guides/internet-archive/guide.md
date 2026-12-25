@@ -96,8 +96,7 @@ with an embedded `files[]` array — no envelope, no pagination, no list op:
 
 ## Additional operations
 
-The 3 operations below were added from the
-`endpoint-coverage-plan.md` audit. All are read-only, no auth.
+All three are read-only, no auth.
 
 ### `getItemField` — read a single top-level metadata field
 

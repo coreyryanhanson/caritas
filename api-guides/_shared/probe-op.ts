@@ -114,14 +114,6 @@ async function main(): Promise<void> {
 	const op = guide.operations.find((o) => o.name === operation)!;
 
 	console.log(`🔬 ${domain} › ${operation} · ${guide.apiHost}${op.path}`);
-	// saveTo is executor vocabulary for download-class calls; the paginate
-	// executor has no single body to save and would silently ignore it.
-	if (saveTo !== undefined && op.via === "paginate") {
-		console.log(
-			`--saveTo cannot be combined with paginated operation '${operation}' — a paginate walk has no single body to save`,
-		);
-		process.exit(1);
-	}
 	// The executor's destination error carries its fix as a separate field;
 	// surface the remedy here where the --saveTo flag is discoverable.
 	if (op.download === true && saveTo === undefined) {

@@ -130,9 +130,10 @@ Two-tier by design:
 
 - **Per-PR (fast, gated, no network):** `npm run test:ci` —
   `__tests__/all-guides-parse.test.ts` parses every recipe via
-  `parseApiGuide`, plus the mocked-transport `helper.test.ts` /
-  `transform.test.ts` files. A recipe that breaks parsing or helper wiring
-  fails fast here.
+  `parseApiGuide` and loads them through the real guide loader, plus the
+  mocked-transport `helper.test.ts` / `transform.test.ts` files and the
+  `__tests__/` harness pins. A recipe that breaks parsing, folder identity
+  or helper wiring fails fast here.
 - **Nightly (slow, non-gating, live):** `HOST_INTEGRATION=1 npm test` —
   runs every `endpoint-coverage.test.ts` against the real endpoints. **Red
   is a drift signal, not a gate.** A failing nightly means an upstream API

@@ -147,13 +147,8 @@ The `boletin-oficial-del-estado` recipe-setup pattern is reusable verbatim. Impo
 temp-dir plumbing from
 [`_shared/test-harness.ts`](./_shared/test-harness.ts):
 
-- **`withTempDirs(dirName, fn)`** — copies a guide folder (by `slug(shortName)` dir name) into a temp dir
-  and runs the real `apiFetch` pipeline against it. Byte-for-byte
-  identical across every guide; never touches any API.
-- **`withTempFile(dirName, fileName, fn)`** — like `withTempDirs`, plus a
-  destination path inside the temp dir for a download op's `saveTo`
-  (the file itself is not created — the executor writes it). For use
-  inside a `withTempDirs` body.
+- **`withTempDirs(...domains)(fn)`** — copies the named guide folders (by `slug(shortName)` dir name) into a temp dir and runs the body against it. No-op unless `HOST_INTEGRATION=1`.
+- **`withTempFile(prefix, fileName, fn)`** — a throwaway directory plus a destination path inside it for a download op's `saveTo` (the file itself is not created — the executor writes it). For use inside a `withTempDirs` body.
 - **`createFetchOp(domain)`** — the generic `fetchOp` bootstrap: load the
   recipe, dispatch on `op.via` (`paginate` → `paginate`, else `restGet`).
 - **`createResolveOpFn(domain)`** — the resolve-op pipeline: keyed guides'
@@ -162,10 +157,8 @@ temp-dir plumbing from
 
 `_shared/test-harness.ts` is **peer test plumbing, not framework code**.
 It is not under `core/`, the framework never imports it, and a guide
-reaches it via a relative path (`../_shared/test-harness.js`). This is
-the line the audit drew — **don't couple recipes to base code** — and
-sharing temp-dir plumbing between sibling test files is not base-code
-coupling.
+reaches it via a relative path (`../_shared/test-harness.js`). Sharing
+temp-dir plumbing between sibling test files is not base-code coupling.
 
 **Keep per-file, do not share:**
 
