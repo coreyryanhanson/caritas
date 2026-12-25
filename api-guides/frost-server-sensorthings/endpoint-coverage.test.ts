@@ -138,7 +138,7 @@ describe("FROST-Server live integration smoke", () => {
 				op,
 				{ $top: 10 },
 				match.guide,
-				{ gatherAll: true, gatherAllMax: 25 },
+				{ gatherAll: true, gatherAllMax: 25, fresh: true },
 			)) as {
 				items: unknown[];
 				totalFetched: number;

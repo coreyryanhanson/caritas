@@ -69,13 +69,10 @@ async function pacedPaginate(
 	)!;
 	const op = guide.operations.find((o) => o.name === opName)!;
 	await delay(500);
-	return paginate(
-		guide.apiHost,
-		op,
-		params,
-		guide,
-		opts as Parameters<typeof paginate>[4],
-	);
+	return paginate(guide.apiHost, op, params, guide, {
+		...(opts as Parameters<typeof paginate>[4]),
+		fresh: true,
+	});
 }
 
 // ── Stable anchors (live-probed 2026-09-03) ─────────────────────────

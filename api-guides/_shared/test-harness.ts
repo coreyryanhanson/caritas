@@ -8,6 +8,8 @@
  * runs it through the canonical `resolveOpForExecution` pipeline (the exact
  * path api-fetch and /api verify ride), so auth resolution, helper dispatch
  * and transform wiring are never re-implemented per-file.
+ * `createResolveOpOutcomeFn` is the same seam returning the full
+ * `ResolveOpResult` for assertions that need `authOpts` or the raw outcome.
  *
  * Layer 2 — the `fetchOp` wrapper (delay, 503-retry) and per-op assertions
  * stay per-file; compose them around the helpers here.
@@ -30,7 +32,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ApiGuide, Operation } from "pi-lean-host/core/api-guide-types.js";
-import type { ResolveOpOptions } from "pi-lean-host/core/resolve-op.js";
+import type {
+	ResolveOpOptions,
+	ResolveOpResult,
+} from "pi-lean-host/core/resolve-op.js";
 import { it } from "vitest";
 
 const _dirname = dirname(fileURLToPath(import.meta.url));
@@ -94,28 +99,34 @@ async function findGuideOp(
 	};
 }
 
-/** Run one op through `resolveOpForExecution` and unwrap the failure
- *  envelope into a throw. */
-async function runPipeline(
-	guide: ApiGuide,
-	op: Operation,
-	dirName: string,
-	opts: ResolveOpOptions,
-): Promise<unknown> {
-	const { resolveOpForExecution } = await import(
-		"pi-lean-host/core/resolve-op.js"
-	);
-	const res = await resolveOpForExecution(guide, op, dirName, opts);
-	if (!res.ok) {
-		// The structured failure payload: which secrets the store lacks for
-		// auth_required_not_provisioned, the human-readable nudge otherwise.
-		const detail =
-			res.reason === "auth_required_not_provisioned"
-				? res.missing.join(", ")
-				: res.message;
-		throw new Error(`${op.name}: pipeline rejected — ${res.reason}: ${detail}`);
-	}
-	return res.result;
+type ResolveOpCallOptions = Pick<ResolveOpOptions, "saveTo" | "gatherAll">;
+
+export type ResolveOpOutcomeFn = (
+	guidesDir: string,
+	name: string,
+	params?: Record<string, unknown>,
+	opts?: ResolveOpCallOptions,
+) => Promise<ResolveOpResult>;
+
+/**
+ * Run one op through the canonical resolve-op pipeline and return the full
+ * `ResolveOpResult` (including `authOpts`/`authFooter` for output-channel
+ * audits). Executor throws propagate; pipeline rejections stay in the returned
+ * envelope. Always fresh so live tests never read a cached body.
+ */
+export function createResolveOpOutcomeFn(domain: string): ResolveOpOutcomeFn {
+	return async (guidesDir, name, params = {}, opts = {}) => {
+		const match = await findGuideOp(guidesDir, domain, name);
+		const { resolveOpForExecution } = await import(
+			"pi-lean-host/core/resolve-op.js"
+		);
+		return resolveOpForExecution(match.guide, match.op, match.dirName, {
+			userParams: params,
+			saveTo: opts.saveTo,
+			...(opts.gatherAll === undefined ? {} : { gatherAll: opts.gatherAll }),
+			fresh: true,
+		});
+	};
 }
 
 /**
@@ -137,16 +148,21 @@ export function createResolveOpFn(
 	guidesDir: string,
 	name: string,
 	params?: Record<string, unknown>,
-	opts?: Pick<ResolveOpOptions, "saveTo" | "gatherAll">,
+	opts?: ResolveOpCallOptions,
 ) => Promise<unknown> {
+	const runOutcome = createResolveOpOutcomeFn(domain);
 	return async (guidesDir, name, params = {}, opts = {}) => {
-		const match = await findGuideOp(guidesDir, domain, name);
-		return runPipeline(match.guide, match.op, match.dirName, {
-			userParams: params,
-			saveTo: opts.saveTo,
-			...(opts.gatherAll === undefined ? {} : { gatherAll: opts.gatherAll }),
-			fresh: true,
-		});
+		const res = await runOutcome(guidesDir, name, params, opts);
+		if (!res.ok) {
+			// The structured failure payload: which secrets the store lacks for
+			// auth_required_not_provisioned, the human-readable nudge otherwise.
+			const detail =
+				res.reason === "auth_required_not_provisioned"
+					? res.missing.join(", ")
+					: res.message;
+			throw new Error(`${name}: pipeline rejected — ${res.reason}: ${detail}`);
+		}
+		return res.result;
 	};
 }
 

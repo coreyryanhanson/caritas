@@ -32,54 +32,6 @@ const ISSUE_IID = 612320; // a real issue iid in gitlab-org/gitlab (permanent)
 // counts drift on GitLab.com; the assertion only requires >1 page.
 const DRAIN_SEARCH = "python-docx";
 
-// ── Authenticated helpers (inject the stored PAT header; used by the users family) ──
-
-/** Resolve the stored key-injected header auth for a live call against the guide. */
-async function authFor(guidesDir: string) {
-	const { resolveSecretHeaders } = await import("pi-lean-host/core/auth.js");
-	const { setUserGuidesDir, findGuidesByDomain } = await import(
-		"pi-lean-host/core/guide-store.js"
-	);
-	setUserGuidesDir(guidesDir);
-	const match = findGuidesByDomain(DOMAIN).find(({ guide }) =>
-		guide.operations.some((o) => o.name === "getAuthenticatedUser"),
-	)!;
-	if (match.guide.auth.kind !== "static-key") {
-		throw new Error("expected static-key auth for gitlab");
-	}
-	const res = resolveSecretHeaders(match.guide.auth, DOMAIN);
-	expect(res.absentRequired).toEqual([]);
-	expect(res.headers["Authorization"]).toBeTruthy();
-	expect(res.headers["Authorization"]!.startsWith("Bearer ")).toBe(true);
-	return {
-		guide: match.guide,
-		authHeaders: res.headers,
-		secretHeaderNames: new Set(["Authorization"]),
-	};
-}
-
-async function runRestGet(
-	guidesDir: string,
-	opName: string,
-	params: Record<string, unknown>,
-) {
-	const { restGet } = await import("pi-lean-host/core/helpers.js");
-	const { guide, ...auth } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === opName)!;
-	return restGet(guide.apiHost, op, params, guide, auth);
-}
-
-async function runPaginate(
-	guidesDir: string,
-	opName: string,
-	params: Record<string, unknown>,
-) {
-	const { paginate } = await import("pi-lean-host/core/helpers.js");
-	const { guide, ...auth } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === opName)!;
-	return paginate(guide.apiHost, op, params, guide, auth);
-}
-
 /** Run a live users op; return {ok, result|msg}. A scope-denied 403 is a valid outcome. */
 async function runUsersOp(
 	guidesDir: string,
@@ -87,12 +39,7 @@ async function runUsersOp(
 	params: Record<string, unknown>,
 ): Promise<{ ok: boolean; result?: unknown; msg?: string }> {
 	try {
-		const { guide } = await authFor(guidesDir);
-		const op = guide.operations.find((o) => o.name === opName)!;
-		const result =
-			op.via === "paginate"
-				? await runPaginate(guidesDir, opName, params)
-				: await runRestGet(guidesDir, opName, params);
+		const result = await fetchOp(guidesDir, opName, params);
 		return { ok: true, result };
 	} catch (e) {
 		return { ok: false, msg: String((e as Error)?.message ?? e) };
@@ -118,6 +65,13 @@ describe("GitLab live integration smoke", () => {
 			expect(guide.auth.secretRefs).toEqual({
 				Authorization: { secret: "api_key", prefix: "Bearer ", optional: true },
 			});
+			const { resolveSecretHeaders } = await import(
+				"pi-lean-host/core/auth.js"
+			);
+			const auth = resolveSecretHeaders(guide.auth, DOMAIN);
+			expect(auth.absentRequired).toEqual([]);
+			expect(auth.headers["Authorization"]).toBeTruthy();
+			expect(auth.headers["Authorization"]!.startsWith("Bearer ")).toBe(true);
 			for (const op of guide.operations) {
 				expect(op.params["Authorization"]).toBeUndefined();
 			}
@@ -146,18 +100,10 @@ describe("GitLab live integration smoke", () => {
 	itWhen(
 		"listProjects gatherAll drains to empty past the last page (B2 proof)",
 		withTempDirs("gitlab")(async ({ guidesDir }) => {
-			const { setUserGuidesDir, findGuidesByDomain } = await import(
-				"pi-lean-host/core/guide-store.js"
-			);
-			const { paginate } = await import("pi-lean-host/core/helpers.js");
-			setUserGuidesDir(guidesDir);
-			const match = findGuidesByDomain(DOMAIN)[0]!;
-			const op = match.guide.operations.find((o) => o.name === "listProjects")!;
-			const result = (await paginate(
-				match.guide.apiHost,
-				op,
+			const result = (await fetchOp(
+				guidesDir,
+				"listProjects",
 				{ search: DRAIN_SEARCH },
-				match.guide,
 				{ gatherAll: true },
 			)) as { items: unknown[]; totalFetched: number; pages: number };
 			// More than one page collected (pageSize 10 → needs ≥11 results),

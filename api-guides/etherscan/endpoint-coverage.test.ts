@@ -117,6 +117,7 @@ describe("Etherscan recipe", () => {
 		const guide = result.guide;
 		expect(guide.apiHost).toBe("https://api.etherscan.io/v2/api");
 		expect(guide.auth.kind).toBe("static-key");
+		if (guide.auth.kind !== "static-key") return;
 		expect(guide.auth.secretQueryRefs).toEqual({
 			apikey: { secret: "api_key" },
 		});

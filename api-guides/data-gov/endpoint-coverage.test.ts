@@ -51,6 +51,9 @@ async function fetchOp(
 	setUserGuidesDir(guidesDir);
 	const loaded = loadApiGuidesFromDir(guidesDir);
 	const guide = loaded.guides[DIR]!;
+	if (guide.auth.kind !== "none") {
+		throw new Error("data-gov guide must declare auth.kind: none");
+	}
 	// Allow a registered api.data.gov key (1,000 req/hr) to override the
 	// shipped DEMO_KEY placeholder (10 req/long-window) at live-test time.
 	// Post-parse object mutation — restGet reads guide.auth.headers per call,
@@ -64,8 +67,8 @@ async function fetchOp(
 	// Dispatch on the operation's declared executor so the paginated op
 	// exercises the real `paginate` path, not a restGet stand-in.
 	return op.via === "paginate"
-		? paginate(guide.apiHost, op, params, guide)
-		: restGet(guide.apiHost, op, params, guide);
+		? paginate(guide.apiHost, op, params, guide, { fresh: true })
+		: restGet(guide.apiHost, op, params, guide, { fresh: true });
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -86,6 +89,7 @@ describe("resources.data.gov live integration smoke", () => {
 			const guide = loaded.guides[DIR]!;
 			expect(guide.apiHost).toBe("https://api.gsa.gov");
 			expect(guide.auth.kind).toBe("none");
+			if (guide.auth.kind !== "none") return;
 			// The DEMO_KEY header is injected for every request via auth.headers.
 			expect(guide.auth.headers?.["X-Api-Key"]).toBe("DEMO_KEY");
 			// searchDatasets + 3 lookup tables + location geometry + 3 harvest.

@@ -24,7 +24,11 @@ import type {
 } from "pi-lean-host/core/helpers.js";
 import { HelperError } from "pi-lean-host/core/helpers.js";
 import { describe, expect, it } from "vitest";
-import { itWhen, withTempDirs } from "../_shared/test-harness.js";
+import {
+	createResolveOpOutcomeFn,
+	itWhen,
+	withTempDirs,
+} from "../_shared/test-harness.js";
 
 const DOMAIN = "twitch.tv";
 const DIR = "twitch-user";
@@ -32,20 +36,7 @@ const TOKEN_URL = "https://id.twitch.tv/oauth2/token";
 /** The token's own user — every endpoint here reads the token user's data. */
 const ME = "1383401462";
 
-/**
- * Locate the Twitch User guide (dirName `twitch-user`) in a temp guides dir.
- * `opName` disambiguates from the sibling app-token guide (`twitch`), which
- * claims the same domain.
- */
-async function guideFor(guidesDir: string, opName = "me") {
-	const { setUserGuidesDir, findGuidesByDomain } = await import(
-		"pi-lean-host/core/guide-store.js"
-	);
-	setUserGuidesDir(guidesDir);
-	return findGuidesByDomain(DOMAIN).find(({ guide }) =>
-		guide.operations.some((o) => o.name === opName),
-	)!;
-}
+const resolveOpOutcome = createResolveOpOutcomeFn(DOMAIN);
 
 /** Run one op of the Twitch User guide through the shared resolveOp sequence. */
 async function runOp(
@@ -53,14 +44,7 @@ async function runOp(
 	opName: string,
 	params: Record<string, unknown> = {},
 ) {
-	const { resolveOpForExecution } = await import(
-		"pi-lean-host/core/resolve-op.js"
-	);
-	const hit = await guideFor(guidesDir, opName);
-	const op = hit.guide.operations.find((o) => o.name === opName)!;
-	const outcome = await resolveOpForExecution(hit.guide, op, hit.dirName, {
-		userParams: params,
-	});
+	const outcome = await resolveOpOutcome(guidesDir, opName, params);
 	expect(outcome.ok).toBe(true);
 	return outcome.ok ? outcome : undefined;
 }
@@ -125,7 +109,7 @@ describe("Twitch User recipe structure (always-on)", () => {
 			expect(guide.auth.clientId.secret).toBe("client_id");
 			expect(guide.auth.clientSecret?.secret).toBe("client_secret");
 			expect(guide.auth.tokenEndpointAuthMethod).toBe("client_secret_post");
-			expect(guide.auth.secretRefs?.["Client-Id"].secret).toBe("client_id");
+			expect(guide.auth.secretRefs?.["Client-Id"]?.secret).toBe("client_id");
 			expect(guide.auth.scopes).toEqual([
 				"channel:read:goals",
 				"channel:read:hype_train",
@@ -389,15 +373,7 @@ describe("Twitch User live integration (oauth2 authorization_code)", () => {
 			// the user slot and the second me() failed (no refreshable
 			// token, no silent re-mint for authorization_code). Two
 			// coexisting slots = pass.
-			const { resolveOpForExecution } = await import(
-				"pi-lean-host/core/resolve-op.js"
-			);
-			const hit = await guideFor(guidesDir, "topGames");
-			const op = hit.guide.operations.find((o) => o.name === "topGames")!;
-			const outcome = await resolveOpForExecution(hit.guide, op, hit.dirName, {
-				userParams: { first: 1 },
-			});
-			expect(outcome.ok).toBe(true);
+			await runOp(guidesDir, "topGames", { first: 1 });
 
 			// Second user-token read rides the surviving slot.
 			await runOp(guidesDir, "me");

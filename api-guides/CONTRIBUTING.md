@@ -157,6 +157,9 @@ temp-dir plumbing from
 - **`createResolveOpFn(domain)`** — the resolve-op pipeline: every guide's
   live ops ride this, including auth resolution, download ops' `saveTo`, and
   paginate `gatherAll`.
+- **`createResolveOpOutcomeFn(domain)`** — the same canonical pipeline
+  returning the full `ResolveOpResult`; use it when a test needs `authOpts`
+  or the raw outcome envelope.
 - **`itWhen`** — the `HOST_INTEGRATION ? it : it.skip` gate.
 
 `_shared/test-harness.ts` is **peer test plumbing, not framework code**.

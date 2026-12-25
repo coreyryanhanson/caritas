@@ -8,28 +8,13 @@
  */
 
 import { describe, expect } from "vitest";
-import { itWhen, withTempDirs } from "../_shared/test-harness.js";
+import {
+	createResolveOpFn,
+	itWhen,
+	withTempDirs,
+} from "../_shared/test-harness.js";
 
-// ── Per-recipe fetch helper (domain-specific; stays here, not in the harness) ──
-
-async function fetchOp(
-	guidesDir: string,
-	name: string,
-	params: Record<string, unknown> = {},
-) {
-	const { loadApiGuidesFromDir } = await import(
-		"pi-lean-host/core/guide-catalog.js"
-	);
-	const { restGet } = await import("pi-lean-host/core/helpers.js");
-	const { setUserGuidesDir } = await import("pi-lean-host/core/guide-store.js");
-
-	setUserGuidesDir(guidesDir);
-	const loaded = loadApiGuidesFromDir(guidesDir);
-	const guide = loaded.guides["wikipedia-rest"]!;
-	const op = guide.operations.find((o) => o.name === name)!;
-	// All Wikipedia REST ops are single-resource restGet (no pagination).
-	return restGet(guide.apiHost, op, params, guide);
-}
+const fetchOp = createResolveOpFn("wikipedia.org");
 
 const TITLE = "Earth";
 

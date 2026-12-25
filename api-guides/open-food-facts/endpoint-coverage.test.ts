@@ -81,13 +81,10 @@ async function pacedPaginate(
 	const match = findGuidesByDomain(DOMAIN)[0]!;
 	const op = match.guide.operations.find((o) => o.name === opName)!;
 	return with503Retry(() =>
-		paginate(
-			match.guide.apiHost,
-			op,
-			params,
-			match.guide,
-			opts as Parameters<typeof paginate>[4],
-		),
+		paginate(match.guide.apiHost, op, params, match.guide, {
+			...(opts as Parameters<typeof paginate>[4]),
+			fresh: true,
+		}),
 	);
 }
 

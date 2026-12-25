@@ -23,7 +23,11 @@
 
 import type { RestGetResult } from "pi-lean-host/core/helpers.js";
 import { describe, expect, it } from "vitest";
-import { itWhen, withTempDirs } from "../_shared/test-harness.js";
+import {
+	createResolveOpOutcomeFn,
+	itWhen,
+	withTempDirs,
+} from "../_shared/test-harness.js";
 
 const DOMAIN = "mastodon.social";
 const DIR = "mastodon";
@@ -128,19 +132,7 @@ const OP_NAMES = [
 	"annualReportState",
 ];
 
-/**
- * Locate the Mastodon guide (dirName `mastodon`) in a temp guides dir.
- * `opName` disambiguates if sibling guides ever claim the domain.
- */
-async function guideFor(guidesDir: string, opName = "verifyCredentials") {
-	const { setUserGuidesDir, findGuidesByDomain } = await import(
-		"pi-lean-host/core/guide-store.js"
-	);
-	setUserGuidesDir(guidesDir);
-	return findGuidesByDomain(DOMAIN).find(({ guide }) =>
-		guide.operations.some((o) => o.name === opName),
-	)!;
-}
+const resolveOpOutcome = createResolveOpOutcomeFn(DOMAIN);
 
 /** Run one op of the Mastodon guide through the shared resolveOp sequence. */
 async function runOp(
@@ -148,14 +140,7 @@ async function runOp(
 	opName: string,
 	params: Record<string, unknown> = {},
 ) {
-	const { resolveOpForExecution } = await import(
-		"pi-lean-host/core/resolve-op.js"
-	);
-	const hit = await guideFor(guidesDir, opName);
-	const op = hit.guide.operations.find((o) => o.name === opName)!;
-	const outcome = await resolveOpForExecution(hit.guide, op, hit.dirName, {
-		userParams: params,
-	});
+	const outcome = await resolveOpOutcome(guidesDir, opName, params);
 	expect(outcome.ok).toBe(true);
 	return outcome.ok ? outcome : undefined;
 }

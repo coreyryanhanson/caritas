@@ -16,17 +16,21 @@
  */
 
 import { describe, expect } from "vitest";
-import { itWhen, withTempDirs } from "../_shared/test-harness.js";
+import {
+	createResolveOpFn,
+	itWhen,
+	withTempDirs,
+} from "../_shared/test-harness.js";
 
 const DIR = "github";
 const DOMAIN = "github.com";
 
 // ── Per-recipe fetch helper ──
-// This is a single optional-secret guide, so the live tests authenticate like
-// CoinGecko/Etherscan: the stored PAT is injected on every op (real api-fetch
-// behavior, and it keeps the suite off the 60/hr unauth quota).
+// Single optional-secret guide: the stored PAT resolves through the canonical
+// pipeline when provisioned, keeping the suite on the 5000/hr quota.
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const _fetch = createResolveOpFn(DOMAIN);
 
 async function fetchOp(
 	guidesDir: string,
@@ -34,58 +38,7 @@ async function fetchOp(
 	params: Record<string, unknown> = {},
 ) {
 	await delay(100);
-	const { guide } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === name)!;
-	return op.via === "paginate"
-		? authPaginate(guidesDir, name, params)
-		: authRestGet(guidesDir, name, params);
-}
-
-// -- Authenticated helpers (inject the stored PAT header; every op)
-
-/** Resolve the stored key-injected header auth for a live call against the guide. */
-async function authFor(guidesDir: string) {
-	const { resolveSecretHeaders } = await import("pi-lean-host/core/auth.js");
-	const { setUserGuidesDir, findGuidesByDomain } = await import(
-		"pi-lean-host/core/guide-store.js"
-	);
-	setUserGuidesDir(guidesDir);
-	const match = findGuidesByDomain(DOMAIN).find(({ guide }) =>
-		guide.operations.some((o) => o.name === "getAuthenticatedUser"),
-	)!;
-	const res = resolveSecretHeaders(match.guide.auth, DOMAIN);
-	expect(res.absentRequired).toEqual([]);
-	expect(res.absentOptional).toEqual([]);
-	expect(res.headers["Authorization"]).toBeTruthy();
-	expect(res.headers["Authorization"]!.startsWith("Bearer ")).toBe(true);
-	return {
-		guide: match.guide,
-		authHeaders: res.headers,
-		secretHeaderNames: new Set(["Authorization"]),
-		secretValues: Object.values(res.headers),
-	};
-}
-
-async function authRestGet(
-	guidesDir: string,
-	opName: string,
-	params: Record<string, unknown>,
-) {
-	const { restGet } = await import("pi-lean-host/core/helpers.js");
-	const { guide, ...auth } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === opName)!;
-	return restGet(guide.apiHost, op, params, guide, auth);
-}
-
-async function authPaginate(
-	guidesDir: string,
-	opName: string,
-	params: Record<string, unknown>,
-) {
-	const { paginate } = await import("pi-lean-host/core/helpers.js");
-	const { guide, ...auth } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === opName)!;
-	return paginate(guide.apiHost, op, params, guide, auth);
+	return _fetch(guidesDir, name, params);
 }
 
 // ── Stable live identifiers (canonical GitHub test fixtures) ──────────
@@ -131,9 +84,18 @@ describe("GitHub live integration smoke", () => {
 			const guide = loaded.guides["github"]!;
 			expect(guide.apiHost).toBe("https://api.github.com");
 			expect(guide.auth.kind).toBe("static-key");
+			if (guide.auth.kind !== "static-key") return;
 			expect(guide.auth.secretRefs).toEqual({
 				Authorization: { secret: "api_key", prefix: "Bearer ", optional: true },
 			});
+			const { resolveSecretHeaders } = await import(
+				"pi-lean-host/core/auth.js"
+			);
+			const auth = resolveSecretHeaders(guide.auth, DOMAIN);
+			expect(auth.absentRequired).toEqual([]);
+			expect(auth.absentOptional).toEqual([]);
+			expect(auth.headers["Authorization"]).toBeTruthy();
+			expect(auth.headers["Authorization"]!.startsWith("Bearer ")).toBe(true);
 			// The secret header must never be agent-suppliable.
 			for (const op of guide.operations) {
 				expect(op.params["Authorization"]).toBeUndefined();
@@ -148,11 +110,7 @@ describe("GitHub (authenticated) — Group K ops", () => {
 	itWhen(
 		"getAuthenticatedUser returns the token's user (auth-gated proof)",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const result = (await authRestGet(
-				guidesDir,
-				"getAuthenticatedUser",
-				{},
-			)) as {
+			const result = (await fetchOp(guidesDir, "getAuthenticatedUser", {})) as {
 				data: { login?: string; id?: number };
 			};
 			expect(result.data).toBeTruthy();
@@ -166,7 +124,7 @@ describe("GitHub (authenticated) — Group K ops", () => {
 	itWhen(
 		"listWorkflowRuns returns a repo's recent runs",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const result = (await authPaginate(guidesDir, "listWorkflowRuns", {
+			const result = (await fetchOp(guidesDir, "listWorkflowRuns", {
 				owner: "nodejs",
 				repo: "node",
 			})) as { items: { id?: number; status?: string }[] };
@@ -180,13 +138,13 @@ describe("GitHub (authenticated) — Group K ops", () => {
 	itWhen(
 		"getWorkflowRun returns a single run derived from the list",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const list = (await authPaginate(guidesDir, "listWorkflowRuns", {
+			const list = (await fetchOp(guidesDir, "listWorkflowRuns", {
 				owner: "nodejs",
 				repo: "node",
 			})) as { items: { id?: number }[] };
 			expect(list.items.length).toBeGreaterThan(0);
 			const runId = list.items[0]!.id!;
-			const result = (await authRestGet(guidesDir, "getWorkflowRun", {
+			const result = (await fetchOp(guidesDir, "getWorkflowRun", {
 				owner: "nodejs",
 				repo: "node",
 				run_id: runId,
@@ -201,16 +159,16 @@ describe("GitHub (authenticated) — Group K ops", () => {
 	itWhen(
 		"listWorkflowRunsForWorkflow returns runs for one workflow file",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const list = (await authPaginate(guidesDir, "listWorkflowRuns", {
+			const list = (await fetchOp(guidesDir, "listWorkflowRuns", {
 				owner: "nodejs",
 				repo: "node",
 			})) as { items: { path?: string }[] };
 			expect(typeof list.items[0]!.path).toBe("string");
-			const result = (await authPaginate(
-				guidesDir,
-				"listWorkflowRunsForWorkflow",
-				{ owner: "nodejs", repo: "node", workflow_id: list.items[0]!.path! },
-			)) as { items: { id?: number }[] };
+			const result = (await fetchOp(guidesDir, "listWorkflowRunsForWorkflow", {
+				owner: "nodejs",
+				repo: "node",
+				workflow_id: list.items[0]!.path!,
+			})) as { items: { id?: number }[] };
 			expect(Array.isArray(result.items)).toBe(true);
 			expect(result.items.length).toBeGreaterThan(0);
 		}),
@@ -220,7 +178,7 @@ describe("GitHub (authenticated) — Group K ops", () => {
 	itWhen(
 		"listCheckRunsForRef returns check runs for the default branch",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const result = (await authRestGet(guidesDir, "listCheckRunsForRef", {
+			const result = (await fetchOp(guidesDir, "listCheckRunsForRef", {
 				owner: "nodejs",
 				repo: "node",
 				ref: "main",

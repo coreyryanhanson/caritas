@@ -15,21 +15,16 @@ import type {
 	RestGetResult,
 } from "pi-lean-host/core/helpers.js";
 import { describe, expect, it } from "vitest";
-import { itWhen, withTempDirs } from "../_shared/test-harness.js";
+import {
+	createResolveOpOutcomeFn,
+	itWhen,
+	withTempDirs,
+} from "../_shared/test-harness.js";
 
 const DOMAIN = "twitch.tv";
 const DIR = "twitch";
 
-/** Locate the Twitch guide in a temp guides dir. */
-async function guideFor(guidesDir: string) {
-	const { setUserGuidesDir, findGuidesByDomain } = await import(
-		"pi-lean-host/core/guide-store.js"
-	);
-	setUserGuidesDir(guidesDir);
-	return findGuidesByDomain(DOMAIN).find(({ guide }) =>
-		guide.operations.some((o) => o.name === "topGames"),
-	)!;
-}
+const resolveOpOutcome = createResolveOpOutcomeFn(DOMAIN);
 
 /** Run one op of the Twitch guide through the shared resolveOp sequence. */
 async function runOp(
@@ -37,14 +32,7 @@ async function runOp(
 	opName: string,
 	params: Record<string, unknown> = {},
 ) {
-	const { resolveOpForExecution } = await import(
-		"pi-lean-host/core/resolve-op.js"
-	);
-	const hit = await guideFor(guidesDir);
-	const op = hit.guide.operations.find((o) => o.name === opName)!;
-	const outcome = await resolveOpForExecution(hit.guide, op, hit.dirName, {
-		userParams: params,
-	});
+	const outcome = await resolveOpOutcome(guidesDir, opName, params);
 	expect(outcome.ok).toBe(true);
 	return outcome.ok ? outcome : undefined;
 }
@@ -70,8 +58,9 @@ function itemsOf(outcome: NonNullable<Awaited<ReturnType<typeof runOp>>>) {
 function expectNoTokenOnUrls(
 	outcome: NonNullable<Awaited<ReturnType<typeof runOp>>>,
 ) {
-	for (const u of resultOf(outcome).urls)
-		expect(u).not.toContain("access_token");
+	const result = resultOf(outcome);
+	const urls = "urls" in result ? result.urls : [result.url];
+	for (const u of urls) expect(u).not.toContain("access_token");
 }
 
 describe("Twitch recipe structure (always-on)", () => {
@@ -94,7 +83,7 @@ describe("Twitch recipe structure (always-on)", () => {
 			expect(guide.auth.clientId.secret).toBe("client_id");
 			expect(guide.auth.clientSecret?.secret).toBe("client_secret");
 			expect(guide.auth.tokenEndpointAuthMethod).toBe("client_secret_post");
-			expect(guide.auth.secretRefs?.["Client-Id"].secret).toBe("client_id");
+			expect(guide.auth.secretRefs?.["Client-Id"]?.secret).toBe("client_id");
 		}),
 	);
 
@@ -192,18 +181,18 @@ describe("Twitch live integration (oauth2)", () => {
 		"topGames cursor pagination advances (page 2 via pagination.cursor)",
 		withTempDirs(DIR)(async ({ guidesDir }) => {
 			const { restGet } = await import("pi-lean-host/core/helpers.js");
+			const { loadApiGuidesFromDir } = await import(
+				"pi-lean-host/core/guide-catalog.js"
+			);
 			// The paginate executor consumes the cursor internally; grab the
 			// raw page-1 cursor with a direct restGet (auth opts from runOp).
 			const first = await runOp(guidesDir, "topGames", { first: 2 });
-			const hit = await guideFor(guidesDir);
-			const op = hit.guide.operations.find((o) => o.name === "topGames")!;
-			const raw1 = await restGet(
-				hit.guide.apiHost,
-				op,
-				{ first: 2 },
-				hit.guide,
-				first!.authOpts,
-			);
+			const guide = loadApiGuidesFromDir(guidesDir).guides[DIR]!;
+			const op = guide.operations.find((o) => o.name === "topGames")!;
+			const raw1 = await restGet(guide.apiHost, op, { first: 2 }, guide, {
+				...first!.authOpts,
+				fresh: true,
+			});
 			const cursor = (raw1.data as { pagination?: { cursor?: string } })
 				.pagination?.cursor;
 			expect(cursor).toBeTruthy();
@@ -237,8 +226,9 @@ describe("Twitch live integration (oauth2)", () => {
 		withTempDirs(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "games", { id: "509658" }))!;
 			const data = dataOf(outcome);
-			expect(data.data[0]!.id).toBe("509658");
-			expect(data.data[0]!.name).toBe("Just Chatting");
+			const game = data.data[0] as Record<string, unknown>;
+			expect(game.id).toBe("509658");
+			expect(game.name).toBe("Just Chatting");
 		}),
 	);
 
@@ -275,8 +265,9 @@ describe("Twitch live integration (oauth2)", () => {
 		withTempDirs(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "users", { login: "twitch" }))!;
 			const data = dataOf(outcome);
-			expect(data.data[0]!.id).toBe("12826");
-			expect(data.data[0]!.login).toBe("twitch");
+			const user = data.data[0] as Record<string, unknown>;
+			expect(user.id).toBe("12826");
+			expect(user.login).toBe("twitch");
 		}),
 	);
 
@@ -287,7 +278,8 @@ describe("Twitch live integration (oauth2)", () => {
 				broadcaster_id: "12826",
 			}))!;
 			const data = dataOf(outcome);
-			expect(data.data[0]!.broadcaster_id).toBe("12826");
+			const channel = data.data[0] as Record<string, unknown>;
+			expect(channel.broadcaster_id).toBe("12826");
 		}),
 	);
 
@@ -333,7 +325,9 @@ describe("Twitch live integration (oauth2)", () => {
 		withTempDirs(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "teams", { name: "twitch" }))!;
 			const data = dataOf(outcome);
-			expect(Array.isArray(data.data[0]!.users)).toBe(true);
+			expect(
+				Array.isArray((data.data[0] as Record<string, unknown>).users),
+			).toBe(true);
 		}),
 	);
 
@@ -344,7 +338,8 @@ describe("Twitch live integration (oauth2)", () => {
 				broadcaster_id: "12826",
 			}))!;
 			const data = dataOf(outcome);
-			expect(data.data[0]!.broadcaster_id).toBe("12826");
+			const team = data.data[0] as Record<string, unknown>;
+			expect(team.broadcaster_id).toBe("12826");
 		}),
 	);
 
