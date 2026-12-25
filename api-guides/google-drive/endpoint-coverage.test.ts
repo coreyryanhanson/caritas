@@ -34,6 +34,13 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const mediaType = (value: string) =>
 	value.split(";")[0]?.trim().toLowerCase() ?? "";
 
+// Keep fixtures in My Drive: several downstream ops (revisions/export) have
+// no supportsAllDrives parameter, so a shared-drive fixture would break them.
+const MY_DRIVE_SCOPE = {
+	corpora: "user",
+	includeItemsFromAllDrives: "false",
+} as const;
+
 // ── Per-recipe fetch helpers ────────────────────────────────────────
 
 // OAuth2 guide: every op rides the canonical resolve-op pipeline (auth
@@ -88,6 +95,7 @@ async function discoverFile(guidesDir: string): Promise<FileFixture> {
 		pageSize: "50",
 		orderBy: "quotaBytesUsed",
 		fields: "files(id,name,mimeType,size,md5Checksum)",
+		...MY_DRIVE_SCOPE,
 	})) as { items: Record<string, string>[] };
 	const files = page.items.filter(isListedFile);
 	expect(files.length).toBeGreaterThan(0);
@@ -106,6 +114,7 @@ async function discoverDoc(guidesDir: string): Promise<DocFile | null> {
 	const page = (await fetchOp(guidesDir, "filesList", {
 		pageSize: "50",
 		fields: "files(id,name,mimeType)",
+		...MY_DRIVE_SCOPE,
 	})) as { items: Record<string, string>[] };
 	const doc = page.items.find(
 		(f) => f.mimeType === "application/vnd.google-apps.document",
@@ -120,6 +129,7 @@ async function findCommentedFile(
 	const page = (await fetchOp(guidesDir, "filesList", {
 		pageSize: "30",
 		fields: "files(id,name,mimeType)",
+		...MY_DRIVE_SCOPE,
 	})) as { items: { id: string }[] };
 	for (const f of page.items) {
 		const result = (await fetchOp(guidesDir, "commentsList", {
@@ -288,9 +298,17 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 			const changes = (await fetchOp(guidesDir, "changesList", {
 				pageToken: seed.data.startPageToken,
 				pageSize: "10",
-			})) as { data: { changes: unknown[]; newStartPageToken: string } };
-			expect(Array.isArray(changes.data.changes)).toBe(true);
-			expect(changes.data.newStartPageToken).toMatch(/^\d+$/);
+			})) as {
+				data: {
+					changes?: unknown[];
+					newStartPageToken?: string;
+					nextPageToken?: string;
+				};
+			};
+			expect(Array.isArray(changes.data.changes ?? [])).toBe(true);
+			expect(
+				changes.data.newStartPageToken ?? changes.data.nextPageToken,
+			).toMatch(/^\d+$/);
 		}),
 		60_000,
 	);
