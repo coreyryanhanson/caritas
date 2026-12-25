@@ -65,7 +65,6 @@ api-guides/<slug(shortName)>/
 ├── helper.ts                      ← optional; param or response transform
 ├── helper.test.ts / transform.test.ts  ← present iff helper.ts exists
 ├── endpoint-coverage.test.ts      ← live coverage; HOST_INTEGRATION=1-gated
-├── guide.test.ts                  ← optional bare-CI recipe contract pins
 ├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
 └── spec/                          ← optional cached docs (local dev only)
 api-guides/_shared/                ← peer test plumbing, NOT framework code

@@ -14,7 +14,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "openlibrary.org";
@@ -43,7 +43,7 @@ async function fetchOp(
 describe("Open Library live integration smoke", () => {
 	itWhen(
 		"parses and loads the recipe with all 20 ops",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -64,7 +64,7 @@ describe("Open Library live integration smoke", () => {
 
 	itWhen(
 		"searchBooks returns docs via the declared paginate executor",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchBooks", {
 				q: "lord of the rings",
 			})) as { items: unknown[] };
@@ -82,7 +82,7 @@ describe("Open Library live integration smoke", () => {
 describe("Open Library Group A — author lookups", () => {
 	itWhen(
 		"searchAuthors returns docs via paginate",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchAuthors", {
 				q: "rowling",
 			})) as { items: unknown[] };
@@ -94,7 +94,7 @@ describe("Open Library Group A — author lookups", () => {
 
 	itWhen(
 		"getAuthor returns an author record",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getAuthor", {
 				olid: "OL23919A",
 			})) as { data: { key?: unknown } };
@@ -107,7 +107,7 @@ describe("Open Library Group A — author lookups", () => {
 
 	itWhen(
 		"getWorksByAuthor returns entries via paginate",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getWorksByAuthor", {
 				olid: "OL23919A",
 			})) as { items: unknown[] };
@@ -125,7 +125,7 @@ describe("Open Library Group A — author lookups", () => {
 describe("Open Library Group B — work & edition lookups", () => {
 	itWhen(
 		"getWork returns a work record",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getWork", {
 				olid: "OL15626917W",
 			})) as { data: { key?: unknown } };
@@ -137,7 +137,7 @@ describe("Open Library Group B — work & edition lookups", () => {
 
 	itWhen(
 		"getEditionsByWork returns entries via paginate",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getEditionsByWork", {
 				olid: "OL15626917W",
 			})) as { items: unknown[] };
@@ -149,7 +149,7 @@ describe("Open Library Group B — work & edition lookups", () => {
 
 	itWhen(
 		"getEdition returns an edition record",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getEdition", {
 				olid: "OL7170815M",
 			})) as { data: { key?: unknown } };
@@ -167,7 +167,7 @@ describe("Open Library Group B — work & edition lookups", () => {
 describe("Open Library Group C — subjects", () => {
 	itWhen(
 		"getSubject returns works via paginate",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSubject", {
 				subject: "love",
 			})) as { items: unknown[] };
@@ -185,7 +185,7 @@ describe("Open Library Group C — subjects", () => {
 describe("Open Library Group D — recent changes", () => {
 	itWhen(
 		"getRecentChanges returns a bare array",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getRecentChanges", {
 				limit: 2,
 			})) as { data: unknown[] };
@@ -197,7 +197,7 @@ describe("Open Library Group D — recent changes", () => {
 
 	itWhen(
 		"getRecentChangesByDate returns a bare array for a known day",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getRecentChangesByDate", {
 				year: 2026,
 				month: "08",
@@ -211,7 +211,7 @@ describe("Open Library Group D — recent changes", () => {
 
 	itWhen(
 		"getRecentChangesByKind returns a bare array for a known kind",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getRecentChangesByKind", {
 				kind: "add-book",
 			})) as { data: unknown[] };
@@ -229,7 +229,7 @@ describe("Open Library Group D — recent changes", () => {
 describe("Open Library Group E — lists", () => {
 	itWhen(
 		"getUserLists returns entries for a public user",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getUserLists", {
 				username: "katekicks8083531",
 			})) as { data: { entries?: unknown[] } };
@@ -242,7 +242,7 @@ describe("Open Library Group E — lists", () => {
 
 	itWhen(
 		"getListsForSeed returns entries for a work seed",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getListsForSeed", {
 				seed_type: "works",
 				seed_id: "OL15626917W",
@@ -256,7 +256,7 @@ describe("Open Library Group E — lists", () => {
 
 	itWhen(
 		"searchLists returns docs for a query",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchLists", {
 				q: "climate",
 			})) as { data: { docs?: unknown[] } };
@@ -269,7 +269,7 @@ describe("Open Library Group E — lists", () => {
 
 	itWhen(
 		"getList returns list metadata",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getList", {
 				username: "katekicks8083531",
 				list_id: "OL220835L",
@@ -282,7 +282,7 @@ describe("Open Library Group E — lists", () => {
 
 	itWhen(
 		"getListSeeds returns seeds",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getListSeeds", {
 				username: "katekicks8083531",
 				list_id: "OL220835L",
@@ -296,7 +296,7 @@ describe("Open Library Group E — lists", () => {
 
 	itWhen(
 		"getListEditions returns editions",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getListEditions", {
 				username: "katekicks8083531",
 				list_id: "OL220835L",
@@ -310,7 +310,7 @@ describe("Open Library Group E — lists", () => {
 
 	itWhen(
 		"getListSubjects returns subjects",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getListSubjects", {
 				username: "katekicks8083531",
 				list_id: "OL220835L",
@@ -329,7 +329,7 @@ describe("Open Library Group E — lists", () => {
 describe("Open Library Group F — Read API", () => {
 	itWhen(
 		"getVolumeById returns records for an ISBN",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getVolumeById", {
 				id_type: "isbn",
 				id_value: "9780385533225",
@@ -348,7 +348,7 @@ describe("Open Library Group F — Read API", () => {
 describe("Open Library Group G — query.json passthrough", () => {
 	itWhen(
 		"queryThings forwards an undeclared type-specific key to the wire",
-		withTempDirs("open-library")(async ({ guidesDir }) => {
+		withTempGuideDir("open-library")(async ({ guidesDir }) => {
 			// `isbn_10` is NOT declared in the recipe's params; passthrough must
 			// forward it as-is. The declared `type`/`limit` are validated as usual.
 			const result = (await fetchOp(guidesDir, "queryThings", {

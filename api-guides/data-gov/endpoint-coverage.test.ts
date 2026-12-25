@@ -25,7 +25,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { itWhen, withTempDirs } from "../_shared/test-harness.js";
+import { itWhen, withTempGuideDir } from "../_shared/test-harness.js";
 
 const HOST_INTEGRATION = process.env["HOST_INTEGRATION"] === "1";
 // Live ops need a real key — DEMO_KEY (the shipped placeholder) is
@@ -78,7 +78,7 @@ async function fetchOp(
 describe("resources.data.gov live integration smoke", () => {
 	itWhen(
 		"parses and loads the Data.gov recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -99,7 +99,7 @@ describe("resources.data.gov live integration smoke", () => {
 
 	itWhenLive(
 		"searchDatasets (pre-existing op) returns a page via the declared cursor paginator",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Dispatch on op.via → paginate (cursor). The recipe's per_page
 			// default (2) bounds the page; no gatherAll, so one request.
 			const result = (await fetchOp(guidesDir, "searchDatasets")) as {
@@ -119,7 +119,7 @@ describe("resources.data.gov live integration smoke", () => {
 describe("resources.data.gov Group A — dataset metadata", () => {
 	itWhenLive(
 		"getKeywords returns the most-used keywords with counts",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getKeywords")) as {
 				data: { keywords?: { keyword?: string; count?: number }[] };
 			};
@@ -133,7 +133,7 @@ describe("resources.data.gov Group A — dataset metadata", () => {
 
 	itWhenLive(
 		"getOrganizations returns the publishing organizations with slugs",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getOrganizations")) as {
 				data: { organizations?: { slug?: string }[] };
 			};
@@ -146,7 +146,7 @@ describe("resources.data.gov Group A — dataset metadata", () => {
 
 	itWhenLive(
 		"searchLocations autocompletes Colorado into a non-empty locations list",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchLocations", {
 				q: "Colorado",
 			})) as {
@@ -167,7 +167,7 @@ describe("resources.data.gov Group A — dataset metadata", () => {
 describe("resources.data.gov Group B — location geometry", () => {
 	itWhenLive(
 		"getLocationGeometry returns GeoJSON geometry for a location id from searchLocations",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Derive a real location id (numeric, from the autocomplete index).
 			const search = (await fetchOp(guidesDir, "searchLocations", {
 				q: "Colorado",
@@ -201,7 +201,7 @@ describe("resources.data.gov Group C — harvest records", () => {
 
 	itWhenLive(
 		"getHarvestRecord resolves and returns the documented 404 error shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "getHarvestRecord", { record_id: FAKE_UUID }),
 			).rejects.toThrow(/Unexpected HTTP 404/);
@@ -211,7 +211,7 @@ describe("resources.data.gov Group C — harvest records", () => {
 
 	itWhenLive(
 		"getHarvestRecordRaw resolves and returns the documented 404 error shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "getHarvestRecordRaw", {
 					record_id: FAKE_UUID,
@@ -223,7 +223,7 @@ describe("resources.data.gov Group C — harvest records", () => {
 
 	itWhenLive(
 		"getHarvestRecordTransformed resolves and returns the documented 404 error shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "getHarvestRecordTransformed", {
 					record_id: FAKE_UUID,

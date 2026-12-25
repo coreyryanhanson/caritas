@@ -20,7 +20,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "deutsche-nationalbibliothek";
@@ -49,7 +49,7 @@ function expectXmlItems(items: unknown[]): void {
 describe("DNB live integration smoke", () => {
 	itWhen(
 		"parses and loads the recipe with all 10 ops",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -75,7 +75,7 @@ describe("DNB live integration smoke", () => {
 describe("DNB SRU catalogue searches", () => {
 	itWhen(
 		"searchZdb searches the ZDB serials catalogue via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchZdb", {
 				query: "Wasser",
 			})) as { items: unknown[] };
@@ -86,7 +86,7 @@ describe("DNB SRU catalogue searches", () => {
 
 	itWhen(
 		"searchDnb searches the DNB main catalogue via paginate (indexed query)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchDnb", {
 				query: "SW=Goethe",
 			})) as { items: unknown[] };
@@ -97,7 +97,7 @@ describe("DNB SRU catalogue searches", () => {
 
 	itWhen(
 		"searchDma searches the German Music Archive via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchDma", {
 				query: SRU_QUERY,
 			})) as { items: unknown[] };
@@ -108,7 +108,7 @@ describe("DNB SRU catalogue searches", () => {
 
 	itWhen(
 		"searchAuthorities searches the GND authority file via paginate (indexed query)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchAuthorities", {
 				query: "WOE=Goethe",
 			})) as { items: unknown[] };
@@ -119,7 +119,7 @@ describe("DNB SRU catalogue searches", () => {
 
 	itWhen(
 		"searchZdb with an indexed query throws the 200-OK SRU diagnostic",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// C1 (design doc Workstream C): an indexed query ZDB rejects
 			// (info:srw/diagnostic/1/16) returns HTTP 200 with a <diagnostics>
 			// element and no <records>. Since errorPath
@@ -145,7 +145,7 @@ describe("DNB SRU catalogue searches", () => {
 describe("DNB OAI-PMH single verbs", () => {
 	itWhen(
 		"oaiIdentify returns repository metadata",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "oaiIdentify")) as {
 				data: { "OAI-PMH"?: { Identify?: { repositoryName?: string } } };
 			};
@@ -159,7 +159,7 @@ describe("DNB OAI-PMH single verbs", () => {
 
 	itWhen(
 		"oaiListSets enumerates available sets",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "oaiListSets")) as {
 				data: { "OAI-PMH"?: { ListSets?: { set?: unknown } } };
 			};
@@ -171,7 +171,7 @@ describe("DNB OAI-PMH single verbs", () => {
 
 	itWhen(
 		"oaiListMetadataFormats lists available metadata formats",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "oaiListMetadataFormats")) as {
 				data: {
 					"OAI-PMH"?: { ListMetadataFormats?: { metadataFormat?: unknown } };
@@ -185,7 +185,7 @@ describe("DNB OAI-PMH single verbs", () => {
 
 	itWhen(
 		"oaiGetRecord returns a single record by identifier",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "oaiGetRecord", {
 				identifier: OAI_IDENTIFIER,
 				metadataPrefix: "MARC21-xml",
@@ -198,7 +198,7 @@ describe("DNB OAI-PMH single verbs", () => {
 
 	itWhen(
 		"oaiGetRecord with an unknown identifier throws the OAI-PMH error element",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// idDoesNotExist rides the same 200 envelope as the SRU class:
 			// <OAI-PMH><error code="idDoesNotExist">…</error></OAI-PMH>.
 			// errorPath: OAI-PMH.error makes it a structured failure naming
@@ -222,7 +222,7 @@ describe("DNB OAI-PMH single verbs", () => {
 describe("DNB OAI-PMH resumptionToken harvests", () => {
 	itWhen(
 		"oaiListRecords harvests a bounded window via resumptionToken",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "oaiListRecords", {
 				verb: "ListRecords",
 				metadataPrefix: "oai_dc",
@@ -236,7 +236,7 @@ describe("DNB OAI-PMH resumptionToken harvests", () => {
 
 	itWhen(
 		"oaiListIdentifiers harvests identifiers over a bounded window via resumptionToken",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "oaiListIdentifiers", {
 				verb: "ListIdentifiers",
 				metadataPrefix: "oai_dc",

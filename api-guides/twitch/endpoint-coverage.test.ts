@@ -18,7 +18,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createResolveOpOutcomeFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "twitch.tv";
@@ -66,7 +66,7 @@ function expectNoTokenOnUrls(
 describe("Twitch recipe structure (always-on)", () => {
 	it(
 		"declares the oauth2 client_credentials shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -89,7 +89,7 @@ describe("Twitch recipe structure (always-on)", () => {
 
 	it(
 		"declares every read-only app-token operation",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -165,7 +165,7 @@ describe("Twitch recipe structure (always-on)", () => {
 describe("Twitch live integration (oauth2)", () => {
 	itWhen(
 		"topGames fetches a page with the app token + Client-Id injected",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "topGames", { first: 5 }))!;
 			const items = itemsOf(outcome) as Array<Record<string, unknown>>;
 			expect(items).toHaveLength(5);
@@ -179,7 +179,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"topGames cursor pagination advances (page 2 via pagination.cursor)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { restGet } = await import("pi-lean-host/core/helpers.js");
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
@@ -209,7 +209,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"streams lists live streams",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "streams", { first: 2 }))!;
 			const items = itemsOf(outcome) as Array<Record<string, unknown>>;
 			expect(items).toHaveLength(2);
@@ -223,7 +223,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"games resolves by id",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "games", { id: "509658" }))!;
 			const data = dataOf(outcome);
 			const game = data.data[0] as Record<string, unknown>;
@@ -234,7 +234,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"searchCategories matches a query",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "searchCategories", {
 				query: "fortnite",
 				first: 3,
@@ -248,7 +248,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"searchChannels matches channels and reports is_live",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "searchChannels", {
 				query: "ninja",
 				first: 3,
@@ -262,7 +262,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"users resolves by login",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "users", { login: "twitch" }))!;
 			const data = dataOf(outcome);
 			const user = data.data[0] as Record<string, unknown>;
@@ -273,7 +273,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"channelInfo reads a channel by broadcaster_id",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "channelInfo", {
 				broadcaster_id: "12826",
 			}))!;
@@ -285,7 +285,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"clips filters by game_id",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "clips", {
 				game_id: "509658",
 				first: 3,
@@ -299,7 +299,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"videos filters by game_id",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "videos", {
 				game_id: "509658",
 				first: 3,
@@ -310,7 +310,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"schedule reads segments for a broadcaster with a schedule",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "schedule", {
 				broadcaster_id: "92038375",
 			}))!;
@@ -322,7 +322,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"teams resolves by name",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "teams", { name: "twitch" }))!;
 			const data = dataOf(outcome);
 			expect(
@@ -333,7 +333,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"channelTeams lists a broadcaster's teams",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "channelTeams", {
 				broadcaster_id: "12826",
 			}))!;
@@ -345,7 +345,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"cheermotes lists global tiers",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "cheermotes"))!;
 			const data = dataOf(outcome);
 			expect((data.data[0] as Record<string, unknown>).prefix).toBe("Cheer");
@@ -354,7 +354,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"global chat emotes + badges",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const glob = (await runOp(guidesDir, "chatEmotesGlobal"))!;
 			expect(dataOf(glob).data.length).toBeGreaterThan(0);
 
@@ -365,7 +365,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"per-channel chat emotes, emote sets, badges",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const em = (await runOp(guidesDir, "chatEmotes", {
 				broadcaster_id: "12826",
 			}))!;
@@ -385,7 +385,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"contentClassificationLabels lists labels",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "contentClassificationLabels"))!;
 			const data = dataOf(outcome) as {
 				data: Array<Record<string, unknown>>;
@@ -397,7 +397,7 @@ describe("Twitch live integration (oauth2)", () => {
 
 	itWhen(
 		"eventSubSubscriptions lists the app's subscriptions (empty ok)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "eventSubSubscriptions"))!;
 			expect(Array.isArray(itemsOf(outcome))).toBe(true);
 			expectNoTokenOnUrls(outcome);

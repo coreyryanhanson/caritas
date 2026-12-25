@@ -15,7 +15,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "gitlab.com";
@@ -49,7 +49,7 @@ async function runUsersOp(
 describe("GitLab live integration smoke", () => {
 	itWhen(
 		"parses and loads the GitLab recipe from a temp user dir",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -81,7 +81,7 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"listProjects fetches a root-array first page with page=1 (1-based)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listProjects", {
 				search: DRAIN_SEARCH,
 			})) as { items: Record<string, unknown>[]; urls: string[] };
@@ -99,7 +99,7 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"listProjects gatherAll drains to empty past the last page (B2 proof)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listProjects",
@@ -119,7 +119,7 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"getProject returns a single project object by id",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getProject", {
 				id: PROJECT_ID,
 			})) as { data: Record<string, unknown> };
@@ -132,7 +132,7 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"listProjectIssues lists a public project's issues as a root array",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listProjectIssues", {
 				id: PROJECT_ID,
 				state: "opened",
@@ -147,7 +147,7 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"getIssue returns a single issue by project id and iid",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getIssue", {
 				id: PROJECT_ID,
 				issue_iid: ISSUE_IID,
@@ -163,7 +163,7 @@ describe("GitLab live integration smoke", () => {
 describe("GitLab (authenticated) — users family", () => {
 	itWhen(
 		"getAuthenticatedUser returns the token's user (or documented user-scope 403)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const { ok, result, msg } = await runUsersOp(
 				guidesDir,
 				"getAuthenticatedUser",
@@ -182,7 +182,7 @@ describe("GitLab (authenticated) — users family", () => {
 
 	itWhen(
 		"listUsers returns users (or documented user-scope 403)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const { ok, result, msg } = await runUsersOp(guidesDir, "listUsers", {
 				username: "octocat",
 			});
@@ -198,7 +198,7 @@ describe("GitLab (authenticated) — users family", () => {
 
 	itWhen(
 		"getUser returns a user by id (or documented user-scope 403)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const { ok, result, msg } = await runUsersOp(guidesDir, "getUser", {
 				id: 1,
 			});

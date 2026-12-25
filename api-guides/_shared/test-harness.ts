@@ -182,9 +182,6 @@ export function withTempGuideDir(
 	};
 }
 
-/** Alias for `withTempGuideDir`, retained for live-test call sites. */
-export const withTempDirs = withTempGuideDir;
-
 /**
  * Run a test body against a download destination: a throwaway directory plus
  * a file path inside it (the file itself is not created — the executor writes

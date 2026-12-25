@@ -31,7 +31,6 @@ api-guides/<slug(shortName)>/
 ├── helper.ts                      ← optional; present when a guide needs a transform
 ├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
 ├── endpoint-coverage.test.ts      ← live coverage; HOST_INTEGRATION=1-gated
-├── guide.test.ts                  ← optional bare-CI recipe contract pins
 ├── helper.test.ts                 ← only present when helper.ts exists
 └── spec/                          ← optional cached docs reference (gitignored
                                      from the npm tarball, local dev only)
@@ -45,17 +44,16 @@ always-on parse/structure/helper tests without network.
 
 ## Test files, by job
 
-- **`endpoint-coverage.test.ts`** — parses the recipe, executes **every**
-  defined operation against the live endpoint, asserts each response has
+- **`endpoint-coverage.test.ts`** — parses the recipe and pins always-on
+  recipe contracts (domains, auth shape, op set), then executes **every**
+  defined operation against the live endpoint, asserting each response has
   the expected shape (HTTP 200 + non-empty body / expected `itemsPath`).
-  Gated by `HOST_INTEGRATION=1` → `it.skip` in bare CI. **This is the
-  file every guide touches.** One assertion per operation (existing +
+  Live calls are gated by `HOST_INTEGRATION=1` → `it.skip` in bare CI. **This
+  is the file every guide touches.** One assertion per operation (existing +
   new — not just the new ones).
 - **`helper.test.ts`** — bare-CI transform checks (run every commit)
   **plus** `HOST_INTEGRATION=1`-gated live compose tests. Present whenever
   `helper.ts` exists; absent otherwise.
-- **`guide.test.ts`** — optional bare-CI pin for recipe-contract details
-  that need a focused test (e.g. domain aliases).
 
 ## When to add a `helper.ts`
 
@@ -151,8 +149,7 @@ The `boletin-oficial-del-estado` recipe-setup pattern is reusable verbatim. Impo
 temp-dir plumbing from
 [`_shared/test-harness.ts`](./_shared/test-harness.ts):
 
-- **`withTempGuideDir(...domains)(fn)`** — copies the named guide folders (by `slug(shortName)` dir name) into a temp dir and runs the body against it. Use it for bare-CI pins; live tests are skipped by `itWhen` before the wrapper runs.
-- **`withTempDirs(...domains)(fn)`** — alias of `withTempGuideDir`, retained for live-test call sites.
+- **`withTempGuideDir(...domains)(fn)`** — copies the named guide folders (by `slug(shortName)` dir name) into a temp dir and runs the body against it. Runs in both tiers; `itWhen` skips live tests before the wrapper runs.
 - **`withTempFile(prefix, fileName, fn)`** — a throwaway directory plus a destination path inside it for a download op's `saveTo` (the file itself is not created — the executor writes it). For use inside a `withTempGuideDir` body.
 - **`createResolveOpFn(domain)`** — the resolve-op pipeline: every guide's
   live ops ride this, including auth resolution, download ops' `saveTo`, and
@@ -178,9 +175,8 @@ temp-dir plumbing between sibling test files is not base-code coupling.
   (`restGet` vs `paginate`, `itemsPath`, rate limits) and cannot be
   shared.
 
-A new guide imports `withTempDirs` (or `withTempGuideDir` for bare-CI pins,
-plus `withTempFile` for download ops), `createResolveOpFn` (or
-`createResolveOpOutcomeFn`), and `itWhen` from
+A new guide imports `withTempGuideDir` (plus `withTempFile` for download ops),
+`createResolveOpFn` (or `createResolveOpOutcomeFn`), and `itWhen` from
 `../_shared/test-harness.js`, then swaps the domain + per-op assertions.
 See `boletin-oficial-del-estado/endpoint-coverage.test.ts` for the reference shape.
 

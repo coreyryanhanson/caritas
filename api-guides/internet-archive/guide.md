@@ -70,7 +70,7 @@ operations:
       fileName:
         description: The file's name within the item, exactly as listed in the metadata `files[]` array (e.g. globe_west_540.jpg). Subdirectory names and spaces are accepted (URL-encoded automatically).
 ---
-# Internet Archive — Item Metadata API (non-list single resource)
+# Internet Archive — Metadata, Search, and File Download API
 
 The Internet Archive metadata API exposes item metadata with **no auth**.
 
@@ -96,7 +96,7 @@ with an embedded `files[]` array — no envelope, no pagination, no list op:
 
 ## Additional operations
 
-All three are read-only, no auth.
+All additional operations are read-only, no auth.
 
 ### `getItemField` — read a single top-level metadata field
 
@@ -151,8 +151,11 @@ Wire shape (probed 2026-12-01):
 
 ## Recipe shape
 
-There is **no list op and no pagination at all** — a single resource fetch with
-an embedded `files[]` array. Scalar typing is **mixed** (`created` is an epoch
+Five operations across three shapes: a flat single-resource metadata fetch
+(`getItemMetadata`, plus field and file-slice partial reads), Solr-backed page
+pagination (`searchItems`), and a streaming byte download (`downloadItemFile`).
+`getItemMetadata` returns a flat object with an embedded `files[]` array — no
+envelope and no pagination. Scalar typing is **mixed** (`created` is an epoch
 **int**, other fields are strings).
 
 ## Terms

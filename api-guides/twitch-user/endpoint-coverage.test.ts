@@ -27,7 +27,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createResolveOpOutcomeFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "twitch.tv";
@@ -88,7 +88,7 @@ function expectNoTokenOnUrls(
 describe("Twitch User recipe structure (always-on)", () => {
 	it(
 		"declares the oauth2 authorization_code shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -126,7 +126,7 @@ describe("Twitch User recipe structure (always-on)", () => {
 
 	it(
 		"declares every read-only user-token operation",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -192,7 +192,7 @@ describe("Twitch User recipe structure (always-on)", () => {
 
 	it(
 		"keeps op names disjoint from the sibling app-token guide (twitch)",
-		withTempDirs(
+		withTempGuideDir(
 			"twitch",
 			"twitch-user",
 		)(async ({ guidesDir }) => {
@@ -218,7 +218,7 @@ describe("Twitch User recipe structure (always-on)", () => {
 describe("Twitch User live integration (oauth2 authorization_code)", () => {
 	itWhen(
 		"me returns the token's own user incl. verified email",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "me"))!;
 			const data = (outcome.result as RestGetResult).data as {
 				data: Array<Record<string, unknown>>;
@@ -234,7 +234,7 @@ describe("Twitch User live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"followedStreams reads the token user's followed live streams",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "followedStreams", {
 				user_id: ME,
 				first: 5,
@@ -253,7 +253,7 @@ describe("Twitch User live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"channelFollowers reads the token user's own followers",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "channelFollowers", {
 				broadcaster_id: ME,
 				first: 5,
@@ -271,7 +271,7 @@ describe("Twitch User live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"streamMarkers returns markers or the documented no-recent-VOD 404",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { notFound, outcome } = await runOpOrEmpty404(
 				guidesDir,
 				"streamMarkers",
@@ -293,7 +293,7 @@ describe("Twitch User live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"goals reads the token user's creator goals (empty list ok)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "goals", {
 				broadcaster_id: ME,
 			}))!;
@@ -307,7 +307,7 @@ describe("Twitch User live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"hypeTrain returns status or the documented no-hype-train 404",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { notFound, outcome } = await runOpOrEmpty404(
 				guidesDir,
 				"hypeTrain",
@@ -327,7 +327,7 @@ describe("Twitch User live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"chatters reads the token user's chat session (broadcaster as moderator)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "chatters", {
 				broadcaster_id: ME,
 				moderator_id: ME,
@@ -346,7 +346,7 @@ describe("Twitch User live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"subscriptions reads the token user's subscriber list",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "subscriptions", {
 				broadcaster_id: ME,
 				first: 5,
@@ -363,7 +363,7 @@ describe("Twitch User live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"multi-grant slots coexist: app-token op doesn't clobber the user-token slot",
-		withTempDirs(
+		withTempGuideDir(
 			"twitch",
 			"twitch-user",
 		)(async ({ guidesDir }) => {

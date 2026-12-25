@@ -30,7 +30,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "inaturalist";
@@ -91,7 +91,7 @@ const TILE = { zoom: 2, x: 1, y: 1 }; // mid-Atlantic tile — dense enough for 
 describe("iNaturalist recipe parses", () => {
 	it(
 		"parses cleanly with guide-level page pagination + the derived-id cursor override",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -189,7 +189,7 @@ describe("iNaturalist recipe parses", () => {
 describe("iNaturalist live: observations", () => {
 	itWhen(
 		"listObservations fetches a first page with numeric server total",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await pacedPaginate(
 				guidesDir,
 				"listObservations",
@@ -209,7 +209,7 @@ describe("iNaturalist live: observations", () => {
 
 	itWhen(
 		"listObservations gatherAll walks past page 1 via the last-item id echo (derived-id cursor proof)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await pacedPaginate(
 				guidesDir,
 				"listObservations",
@@ -243,7 +243,7 @@ describe("iNaturalist live: observations", () => {
 
 	itWhen(
 		"getObservation wraps the single object in the list envelope",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data } = (await fetchOp(guidesDir, "getObservation", {
 				id: OBSERVATION,
 			})) as {
@@ -261,7 +261,7 @@ describe("iNaturalist live: observations", () => {
 
 	itWhen(
 		"getObservationTaxonSummary returns the taxon context",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(
 				guidesDir,
 				"getObservationTaxonSummary",
@@ -277,7 +277,7 @@ describe("iNaturalist live: observations", () => {
 
 	itWhen(
 		"getObservationHistogram returns a bucket-key object (non-array results)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(
 				guidesDir,
 				"getObservationHistogram",
@@ -296,7 +296,7 @@ describe("iNaturalist live: observations", () => {
 
 	itWhen(
 		"listObservationSpeciesCounts returns ranked {count, taxon} rows",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listObservationSpeciesCounts", {
 				per_page: 5,
 			})) as {
@@ -315,7 +315,7 @@ describe("iNaturalist live: observations", () => {
 
 	itWhen(
 		"listObservationIdentifiers returns identifier leaderboard rows",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listObservationIdentifiers", {
 				per_page: 3,
 			})) as { items: { user_id: number; count: number }[] };
@@ -328,7 +328,7 @@ describe("iNaturalist live: observations", () => {
 
 	itWhen(
 		"listObservationObservers returns observer leaderboard rows",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listObservationObservers", {
 				per_page: 3,
 			})) as { items: { observation_count: number }[] };
@@ -340,7 +340,7 @@ describe("iNaturalist live: observations", () => {
 
 	itWhen(
 		"listPopularFieldValues returns annotation usage rows",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listPopularFieldValues",
@@ -360,7 +360,7 @@ describe("iNaturalist live: observations", () => {
 describe("iNaturalist live: identifications", () => {
 	itWhen(
 		"listIdentifications fetches a page under the guide-level page style",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listIdentifications", {
 				per_page: 2,
 			})) as {
@@ -377,7 +377,7 @@ describe("iNaturalist live: identifications", () => {
 
 	itWhen(
 		"getIdentification wraps the object under results[0]",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(guidesDir, "getIdentification", {
 				id: IDENTIFICATION,
 			})) as { data: { total_results: number; results: { id: number }[] } };
@@ -389,7 +389,7 @@ describe("iNaturalist live: identifications", () => {
 
 	itWhen(
 		"listIdentificationCategories returns the four categories",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listIdentificationCategories",
@@ -405,7 +405,7 @@ describe("iNaturalist live: identifications", () => {
 
 	itWhen(
 		"listIdentificationIdentifiers returns identifier rows",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listIdentificationIdentifiers",
@@ -421,7 +421,7 @@ describe("iNaturalist live: identifications", () => {
 
 	itWhen(
 		"listIdentificationObservers returns observer rows",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listIdentificationObservers", {
 				per_page: 3,
 			})) as { items: { count: number }[] };
@@ -432,7 +432,7 @@ describe("iNaturalist live: identifications", () => {
 
 	itWhen(
 		"listRecentTaxa returns rows with embedded identification objects",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listRecentTaxa", {
 				per_page: 2,
 			})) as {
@@ -449,7 +449,7 @@ describe("iNaturalist live: identifications", () => {
 
 	itWhen(
 		"listSimilarSpecies requires taxon_id and returns confusion species",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listSimilarSpecies", {
 				taxon_id: TAXON,
 			})) as { items: { taxon: { id: number } }[]; serverTotal?: number };
@@ -462,7 +462,7 @@ describe("iNaturalist live: identifications", () => {
 
 	itWhen(
 		"listIdentificationSpeciesCounts returns {count, taxon} rows",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listIdentificationSpeciesCounts",
@@ -482,7 +482,7 @@ describe("iNaturalist live: identifications", () => {
 describe("iNaturalist live: taxa", () => {
 	itWhen(
 		"listTaxa fetches a page with a server total in the millions",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listTaxa", {
 				per_page: 3,
 			})) as { items: { id: number; rank: string }[]; serverTotal?: number };
@@ -498,7 +498,7 @@ describe("iNaturalist live: taxa", () => {
 
 	itWhen(
 		"getTaxon wraps the object under results[0]",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(guidesDir, "getTaxon", {
 				id: TAXON,
 			})) as {
@@ -515,7 +515,7 @@ describe("iNaturalist live: taxa", () => {
 
 	itWhen(
 		"autocompleteTaxa resolves a name prefix",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "autocompleteTaxa", {
 				q: "robin",
 			})) as { items: { name: string }[] };
@@ -533,7 +533,7 @@ describe("iNaturalist live: taxa", () => {
 describe("iNaturalist live: places", () => {
 	itWhen(
 		"autocompletePlaces resolves a place-name prefix",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "autocompletePlaces", {
 				q: "cali",
 			})) as { items: { name: string }[] };
@@ -545,7 +545,7 @@ describe("iNaturalist live: places", () => {
 
 	itWhen(
 		"listNearbyPlaces returns the {standard, community} object shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(guidesDir, "listNearbyPlaces", {
 				nelat: 45,
 				nelng: -88,
@@ -562,7 +562,7 @@ describe("iNaturalist live: places", () => {
 
 	itWhen(
 		"getPlace wraps the object under results[0]",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(guidesDir, "getPlace", {
 				id: PLACE,
 			})) as { data: { results: { id: number; name: string }[] } };
@@ -578,7 +578,7 @@ describe("iNaturalist live: places", () => {
 describe("iNaturalist live: projects", () => {
 	itWhen(
 		"listProjects fetches a page with the capped server total",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listProjects", {
 				per_page: 2,
 			})) as { items: { id: number; title: string }[]; serverTotal?: number };
@@ -591,7 +591,7 @@ describe("iNaturalist live: projects", () => {
 
 	itWhen(
 		"autocompleteProjects resolves a title prefix",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "autocompleteProjects", {
 				q: "birds",
 			})) as { items: { title: string }[] };
@@ -602,7 +602,7 @@ describe("iNaturalist live: projects", () => {
 
 	itWhen(
 		"getProject returns the Hawaii Sea Turtle Monitoring project",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(guidesDir, "getProject", {
 				id: PROJECT,
 			})) as {
@@ -619,7 +619,7 @@ describe("iNaturalist live: projects", () => {
 
 	itWhen(
 		"listProjectMembers returns membership rows for the anchored project",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listProjectMembers", {
 				id: PROJECT,
 				per_page: 3,
@@ -642,7 +642,7 @@ describe("iNaturalist live: projects", () => {
 describe("iNaturalist live: search", () => {
 	itWhen(
 		"search returns {score, type, record} rows with the capped total",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "search", {
 				q: "robin",
 			})) as {
@@ -667,7 +667,7 @@ describe("iNaturalist live: search", () => {
 describe("iNaturalist live: users", () => {
 	itWhen(
 		"autocompleteUsers resolves a login prefix",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "autocompleteUsers", {
 				q: "kueda",
 				per_page: 5,
@@ -680,7 +680,7 @@ describe("iNaturalist live: users", () => {
 
 	itWhen(
 		"getUser wraps the profile under results[0]",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(guidesDir, "getUser", {
 				id: USER,
 			})) as { data: { results: { id: number; login: string }[] } };
@@ -692,7 +692,7 @@ describe("iNaturalist live: users", () => {
 
 	itWhen(
 		"listUserProjects returns project rows for the anchored user",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listUserProjects", {
 				id: USER,
 				per_page: 3,
@@ -709,7 +709,7 @@ describe("iNaturalist live: users", () => {
 describe("iNaturalist live: posts", () => {
 	itWhen(
 		"listPosts returns a bare array (no envelope) of site posts",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(guidesDir, "listPosts", {})) as {
 				data: { id: number; title: string; published_at?: string }[];
 			};
@@ -726,7 +726,7 @@ describe("iNaturalist live: posts", () => {
 describe("iNaturalist live: controlled terms", () => {
 	itWhen(
 		"listControlledTerms returns the annotation vocabulary",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listControlledTerms", {})) as {
 				items: { label: string; values: unknown[] }[];
 				serverTotal?: number;
@@ -740,7 +740,7 @@ describe("iNaturalist live: controlled terms", () => {
 
 	itWhen(
 		"listTaxonControlledTerms requires taxon_id and returns per-taxon terms",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listTaxonControlledTerms", {
 				taxon_id: TAXON,
 			})) as { items: unknown[] };
@@ -756,7 +756,7 @@ describe("iNaturalist live: controlled terms", () => {
 describe("iNaturalist live: grid tiles", () => {
 	itWhen(
 		"getObservationGrid returns an ASCII intensity grid",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(
 				guidesDir,
 				"getObservationGrid",
@@ -773,7 +773,7 @@ describe("iNaturalist live: grid tiles", () => {
 
 	itWhen(
 		"getHeatmapGrid returns an ASCII intensity grid",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(
 				guidesDir,
 				"getHeatmapGrid",
@@ -788,7 +788,7 @@ describe("iNaturalist live: grid tiles", () => {
 
 	itWhen(
 		"getColoredHeatmapGrid returns an ASCII intensity grid",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(
 				guidesDir,
 				"getColoredHeatmapGrid",
@@ -803,7 +803,7 @@ describe("iNaturalist live: grid tiles", () => {
 
 	itWhen(
 		"getPointsGrid returns an ASCII intensity grid",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { data: body } = (await fetchOp(
 				guidesDir,
 				"getPointsGrid",
@@ -822,7 +822,7 @@ describe("iNaturalist live: grid tiles", () => {
 describe("iNaturalist live: pagination proofs", () => {
 	itWhen(
 		"listTaxa gatherAll walks past page 1 under the guide-level page style",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await pacedPaginate(
 				guidesDir,
 				"listTaxa",
@@ -851,7 +851,7 @@ describe("iNaturalist live: pagination proofs", () => {
 
 	itWhen(
 		"the ES result window (page x per_page > 10000) fails loudly with the documented 403",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "listTaxa", { page: 101, per_page: 100 }),
 			).rejects.toThrow(/Result window is too large/);

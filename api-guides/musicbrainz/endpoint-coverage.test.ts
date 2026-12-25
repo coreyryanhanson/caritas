@@ -14,7 +14,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "musicbrainz.org";
@@ -62,7 +62,7 @@ async function fetchOp(
 describe("MusicBrainz live integration smoke", () => {
 	itWhen(
 		"parses and loads the recipe with all 37 ops",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -79,7 +79,7 @@ describe("MusicBrainz live integration smoke", () => {
 
 	itWhen(
 		"searchArtists returns artists via the declared paginate executor",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchArtists", {
 				query: "Nirvana",
 			})) as { items: unknown[] };
@@ -112,7 +112,7 @@ describe("MusicBrainz Group A — search", () => {
 	for (const [name, query] of SEARCHES) {
 		itWhen(
 			`${name} returns a non-empty items array`,
-			withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+			withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 				const result = (await fetchOp(guidesDir, name, {
 					query,
 				})) as { items: unknown[] };
@@ -147,7 +147,7 @@ describe("MusicBrainz Group B — lookup", () => {
 	for (const [name, mbid] of LOOKUPS) {
 		itWhen(
 			`${name} returns the bare entity with an id`,
-			withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+			withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 				const result = (await fetchOp(guidesDir, name, {
 					mbid,
 				})) as { data: { id?: unknown } };
@@ -171,7 +171,7 @@ describe("MusicBrainz Group C — browse", () => {
 
 	itWhen(
 		"browseReleasesByArtist returns releases for Nirvana",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "browseReleasesByArtist", {
 				artist: NIRVANA,
 			})) as { items: unknown[] };
@@ -183,7 +183,7 @@ describe("MusicBrainz Group C — browse", () => {
 
 	itWhen(
 		"browseRecordingsByRelease returns recordings for Nevermind",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "browseRecordingsByRelease", {
 				release: "3723c24b-a5a7-3295-b8ab-409a0650efac",
 			})) as { items: unknown[] };
@@ -195,7 +195,7 @@ describe("MusicBrainz Group C — browse", () => {
 
 	itWhen(
 		"browseReleaseGroupsByArtist returns release-groups for Nirvana",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "browseReleaseGroupsByArtist", {
 				artist: NIRVANA,
 			})) as { items: unknown[] };
@@ -207,7 +207,7 @@ describe("MusicBrainz Group C — browse", () => {
 
 	itWhen(
 		"browseReleasesByLabel returns releases for Warner Records",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "browseReleasesByLabel", {
 				label: "d4cd174f-784d-48d7-91c6-7427bd5d57fe",
 			})) as { items: unknown[] };
@@ -219,7 +219,7 @@ describe("MusicBrainz Group C — browse", () => {
 
 	itWhen(
 		"browseRecordingsByArtist returns recordings for Nirvana",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "browseRecordingsByArtist", {
 				artist: NIRVANA,
 			})) as { items: unknown[] };
@@ -231,7 +231,7 @@ describe("MusicBrainz Group C — browse", () => {
 
 	itWhen(
 		"browseWorksByArtist returns works for Nirvana",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "browseWorksByArtist", {
 				artist: NIRVANA,
 			})) as { items: unknown[] };
@@ -243,7 +243,7 @@ describe("MusicBrainz Group C — browse", () => {
 
 	itWhen(
 		"browseReleasesByCollection returns releases for a public collection",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "browseReleasesByCollection", {
 				// "Together Forever: Greatest Hits 1983–1991" — a public collection
 				// (104 releases) found via editor Freso's profile; see plan notes.
@@ -263,7 +263,7 @@ describe("MusicBrainz Group C — browse", () => {
 describe("MusicBrainz Group D — non-MBID lookups", () => {
 	itWhen(
 		"lookupDiscId returns a releases list for a known CD",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "lookupDiscId", {
 				discid: "13oRY6ZM4e8BKBGbF.b.vug_zbA-", // Thriller (1983)
 			})) as { data: { releases?: unknown[] } };
@@ -276,7 +276,7 @@ describe("MusicBrainz Group D — non-MBID lookups", () => {
 
 	itWhen(
 		"lookupIsrc returns recordings for a known ISRC",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "lookupIsrc", {
 				isrc: "USSM18200005", // Wanna Be Startin' Somethin'
 			})) as { data: { recordings?: unknown[] } };
@@ -289,7 +289,7 @@ describe("MusicBrainz Group D — non-MBID lookups", () => {
 
 	itWhen(
 		"lookupIswc returns works for a known ISWC",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "lookupIswc", {
 				iswc: "T-070.232.940-5", // Beat It
 			})) as { data: { works?: unknown[] } };
@@ -308,7 +308,7 @@ describe("MusicBrainz Group D — non-MBID lookups", () => {
 describe("MusicBrainz Group E — URL by resource", () => {
 	itWhen(
 		"lookupUrlByResource returns the URL entity for a known resource",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "lookupUrlByResource", {
 				resource: "https://www.nirvana.com",
 			})) as { data: { id?: unknown; resource?: unknown } };
@@ -327,7 +327,7 @@ describe("MusicBrainz Group E — URL by resource", () => {
 describe("MusicBrainz Group F — genre list", () => {
 	itWhen(
 		"listAllGenres returns a non-empty genres array",
-		withTempDirs("musicbrainz")(async ({ guidesDir }) => {
+		withTempGuideDir("musicbrainz")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listAllGenres")) as {
 				items: unknown[];
 			};

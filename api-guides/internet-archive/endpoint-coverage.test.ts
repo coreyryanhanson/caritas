@@ -14,8 +14,8 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
 	withTempFile,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "internet-archive";
@@ -34,7 +34,7 @@ const fetchOp = createResolveOpFn(DOMAIN);
 describe("Internet Archive live integration smoke", () => {
 	itWhen(
 		"parses and loads the Internet Archive recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -59,7 +59,7 @@ describe("Internet Archive live integration smoke", () => {
 
 	itWhen(
 		"getItemMetadata fetches the full item record",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getItemMetadata", {
 				identifier: "nasa",
 			})) as { data: Record<string, unknown> };
@@ -79,7 +79,7 @@ describe("Internet Archive live integration smoke", () => {
 describe("Internet Archive Group A — metadata partial reads", () => {
 	itWhen(
 		"getItemField reads a single top-level metadata field",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getItemField", {
 				identifier: "xfetch",
 				field: "server",
@@ -92,7 +92,7 @@ describe("Internet Archive Group A — metadata partial reads", () => {
 
 	itWhen(
 		"getItemFilesSlice returns a non-empty files array slice",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getItemFilesSlice", {
 				identifier: "nasa",
 				start: 0,
@@ -115,7 +115,7 @@ describe("Internet Archive Group A — metadata partial reads", () => {
 describe("Internet Archive Group B — Search API", () => {
 	itWhen(
 		"searchItems returns a non-empty docs array via the page paginator",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchItems", {
 				q: "test",
 				fl: "identifier",
@@ -128,7 +128,7 @@ describe("Internet Archive Group B — Search API", () => {
 
 	itWhen(
 		"searchItems sort param works as a plain key=value (no helper needed)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchItems", {
 				q: "test",
 				fl: "identifier,downloads",
@@ -157,7 +157,7 @@ describe("Internet Archive Group B — Search API", () => {
 describe("Internet Archive Group C — file downloads", () => {
 	itWhen(
 		"downloadItemFile streams the file to saveTo, byte- and md5-verified against the metadata record",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// The declared size + md5 come from the same API's files record —
 			// the download is checked against the provider's own integrity
 			// fields, not hardcoded byte counts.
@@ -197,7 +197,7 @@ describe("Internet Archive Group C — file downloads", () => {
 
 	itWhen(
 		"downloadItemFile surfaces a missing file as an HTTP 404 error, not a written file",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await withTempFile("ia-download-404-", "missing.jpg", async (dest) => {
 				// The redirector 302s even for missing files; the final datanode
 				// hop answers 404 — checkResponseStatus must name it.

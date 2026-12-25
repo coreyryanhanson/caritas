@@ -460,8 +460,8 @@ operations:
   parents`, `trashed = false`, `starred = true`, `visibility =
   'anyoneWithLink'`, `'me' in owners`. Booleans use `=`/`!=`, strings need
   single quotes, combine with `and`/`or`/`not`.
-- `filesDownload` and `filesExport` are **download-class** ops
-  (`download: true`): the body streams to the caller's `saveTo` path and the
+- `filesDownload`, `filesExport`, and `revisionsDownload` are **download-class**
+  ops (`download: true`): the body streams to the caller's `saveTo` path and the
   result is file metadata (path, bytes, content type), never inline data.
   `saveTo` is required — a download call without it fails before dispatch.
   Download ops omit `accept` (the parser substitutes `*/*`; a binary

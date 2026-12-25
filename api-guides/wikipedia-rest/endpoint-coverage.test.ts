@@ -11,7 +11,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const fetchOp = createResolveOpFn("wikipedia.org");
@@ -25,7 +25,7 @@ const TITLE = "Earth";
 describe("Wikipedia REST live integration smoke", () => {
 	itWhen(
 		"parses and loads the recipe; broken getFeaturedFeed is removed",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -53,7 +53,7 @@ describe("Wikipedia REST live integration smoke", () => {
 describe("Wikipedia REST Group A — page metadata + HTML", () => {
 	itWhen(
 		"getPageSummary returns title + extract for a stable title",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getPageSummary", {
 				title: TITLE,
 			})) as { data: { title?: string; extract?: string } };
@@ -66,7 +66,7 @@ describe("Wikipedia REST Group A — page metadata + HTML", () => {
 
 	itWhen(
 		"getPageRevisionMetadata returns items with title + rev",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getPageRevisionMetadata", {
 				title: TITLE,
 			})) as { data: { items?: Array<{ title?: unknown; rev?: unknown }> } };
@@ -80,7 +80,7 @@ describe("Wikipedia REST Group A — page metadata + HTML", () => {
 
 	itWhen(
 		"getPageRevisionMetadataAt returns items with rev for a real revision",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const latest = (await fetchOp(guidesDir, "getPageRevisionMetadata", {
 				title: TITLE,
 			})) as { data: { items?: Array<{ rev?: unknown }> } };
@@ -98,7 +98,7 @@ describe("Wikipedia REST Group A — page metadata + HTML", () => {
 
 	itWhen(
 		"getPageHtml returns non-empty HTML for a stable title",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getPageHtml", {
 				title: TITLE,
 			})) as { data: string };
@@ -110,7 +110,7 @@ describe("Wikipedia REST Group A — page metadata + HTML", () => {
 
 	itWhen(
 		"getPageHtmlAt returns non-empty HTML for a real revision",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const latest = (await fetchOp(guidesDir, "getPageRevisionMetadata", {
 				title: TITLE,
 			})) as { data: { items?: Array<{ rev?: unknown }> } };
@@ -133,7 +133,7 @@ describe("Wikipedia REST Group A — page metadata + HTML", () => {
 describe("Wikipedia REST Group B — media list", () => {
 	itWhen(
 		"getPageMediaList returns an items array",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getPageMediaList", {
 				title: TITLE,
 			})) as { data: { items?: unknown[] } };
@@ -145,7 +145,7 @@ describe("Wikipedia REST Group B — media list", () => {
 
 	itWhen(
 		"getPageMediaListAt returns an items array for a real revision",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const latest = (await fetchOp(guidesDir, "getPageRevisionMetadata", {
 				title: TITLE,
 			})) as { data: { items?: Array<{ rev?: unknown }> } };
@@ -168,7 +168,7 @@ describe("Wikipedia REST Group B — media list", () => {
 describe("Wikipedia REST Group C — lint + mobile-html", () => {
 	itWhen(
 		"getPageLint returns an array of linter issues",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getPageLint", {
 				title: TITLE,
 			})) as { data: unknown[] };
@@ -179,7 +179,7 @@ describe("Wikipedia REST Group C — lint + mobile-html", () => {
 
 	itWhen(
 		"getPageLintAt returns an array for a real revision",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const latest = (await fetchOp(guidesDir, "getPageRevisionMetadata", {
 				title: TITLE,
 			})) as { data: { items?: Array<{ rev?: unknown }> } };
@@ -195,7 +195,7 @@ describe("Wikipedia REST Group C — lint + mobile-html", () => {
 
 	itWhen(
 		"getPageMobileHtml returns non-empty HTML",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getPageMobileHtml", {
 				title: TITLE,
 			})) as { data: string };
@@ -207,7 +207,7 @@ describe("Wikipedia REST Group C — lint + mobile-html", () => {
 
 	itWhen(
 		"getPageMobileHtmlAt returns non-empty HTML for a real revision",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const latest = (await fetchOp(guidesDir, "getPageRevisionMetadata", {
 				title: TITLE,
 			})) as { data: { items?: Array<{ rev?: unknown }> } };
@@ -230,7 +230,7 @@ describe("Wikipedia REST Group C — lint + mobile-html", () => {
 describe("Wikipedia REST Group D — citation", () => {
 	itWhen(
 		"getCitation (zotero) returns a JSON array of citation data",
-		withTempDirs("wikipedia-rest")(async ({ guidesDir }) => {
+		withTempGuideDir("wikipedia-rest")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getCitation", {
 				format: "zotero",
 				query: TITLE,

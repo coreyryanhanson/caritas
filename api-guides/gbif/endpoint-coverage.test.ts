@@ -14,7 +14,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "gbif";
@@ -67,7 +67,7 @@ const LIT_UUID = "bc860204-52b8-35a8-9f4f-7c9d55043864";
 describe("GBIF live integration smoke", () => {
 	itWhen(
 		"parses and loads the recipe with all 36 ops",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -84,7 +84,7 @@ describe("GBIF live integration smoke", () => {
 
 	itWhen(
 		"listSpecies returns results via the declared paginate executor",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listSpecies")) as {
 				items: unknown[];
 			};
@@ -102,7 +102,7 @@ describe("GBIF live integration smoke", () => {
 describe("GBIF Group A — species search & match", () => {
 	itWhen(
 		"searchSpecies returns results via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchSpecies", {
 				q: "Canis lupus",
 			})) as { items: unknown[] };
@@ -114,7 +114,7 @@ describe("GBIF Group A — species search & match", () => {
 
 	itWhen(
 		"suggestSpecies returns a non-empty suggestions array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "suggestSpecies", {
 				q: "Canis",
 			})) as { data: unknown[] };
@@ -126,7 +126,7 @@ describe("GBIF Group A — species search & match", () => {
 
 	itWhen(
 		"matchSpecies returns usage + match diagnostics",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "matchSpecies", {
 				scientificName: "Canis lupus",
 			})) as {
@@ -144,7 +144,7 @@ describe("GBIF Group A — species search & match", () => {
 
 	itWhen(
 		"matchSpeciesV1 returns a flat match with matchType",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "matchSpeciesV1", {
 				name: "Canis lupus",
 			})) as { data: { matchType?: unknown } };
@@ -156,7 +156,7 @@ describe("GBIF Group A — species search & match", () => {
 
 	itWhen(
 		"lookupSpeciesId returns an array (may be empty for unindexed IDs)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "lookupSpeciesId", {
 				identifier: String(WOLF),
 			})) as { data: unknown[] };
@@ -167,7 +167,7 @@ describe("GBIF Group A — species search & match", () => {
 
 	itWhen(
 		"lookupSpeciesJoin returns non-empty identifier entries",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "lookupSpeciesJoin", {
 				identifier: String(WOLF),
 			})) as { data: unknown[] };
@@ -185,7 +185,7 @@ describe("GBIF Group A — species search & match", () => {
 describe("GBIF Group B — species detail sub-resources", () => {
 	itWhen(
 		"getSpecies returns the name-usage record",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpecies", {
 				usageKey: String(WOLF),
 			})) as { data: { key?: unknown } };
@@ -197,7 +197,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesVernacularNames returns a results array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesVernacularNames", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -209,7 +209,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesVerbatim returns the source record for a source usageKey",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesVerbatim", {
 				usageKey: String(VERBATIM_SRC),
 			})) as { data: { key?: unknown } };
@@ -221,7 +221,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesTypeSpecimens returns a results array (may be empty)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesTypeSpecimens", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -233,7 +233,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesToc returns a toc object",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesToc", {
 				usageKey: String(WOLF),
 			})) as { data: { toc?: unknown } };
@@ -245,7 +245,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesSynonyms returns a non-empty results array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesSynonyms", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -257,7 +257,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesProfiles returns a non-empty results array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesProfiles", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -269,7 +269,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesRelated returns a non-empty results array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesRelated", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -281,7 +281,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesReferences returns a non-empty results array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesReferences", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -293,7 +293,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesParents returns a non-empty array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesParents", {
 				usageKey: String(WOLF),
 			})) as { data: unknown[] };
@@ -305,7 +305,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesNameParsed returns the parsed name object",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesNameParsed", {
 				usageKey: String(WOLF),
 			})) as { data: object };
@@ -317,7 +317,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesMetrics returns the metrics object",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesMetrics", {
 				usageKey: String(WOLF),
 			})) as { data: object };
@@ -329,7 +329,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesMedia returns a non-empty results array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesMedia", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -341,7 +341,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesIucnStatus returns a category",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesIucnStatus", {
 				usageKey: String(WOLF),
 			})) as { data: { category?: unknown } };
@@ -353,7 +353,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesIdentifiers returns a results array (may be empty)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesIdentifiers", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -365,7 +365,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesDistributions returns a non-empty results array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesDistributions", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -377,7 +377,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesDescriptions returns a non-empty results array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesDescriptions", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -389,7 +389,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesCombinations returns an array (may be empty)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesCombinations", {
 				usageKey: String(WOLF),
 			})) as { data: unknown[] };
@@ -400,7 +400,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesChildren returns a non-empty results array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesChildren", {
 				usageKey: String(WOLF),
 			})) as { data: { results?: unknown[] } };
@@ -412,7 +412,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 
 	itWhen(
 		"getSpeciesAllChildren returns a non-empty array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesAllChildren", {
 				usageKey: String(WOLF),
 			})) as { data: unknown[] };
@@ -430,7 +430,7 @@ describe("GBIF Group B — species detail sub-resources", () => {
 describe("GBIF Group C — root usages & parser", () => {
 	itWhen(
 		"getSpeciesRootUsages returns root name usages",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSpeciesRootUsages", {
 				datasetKey: BACKBONE_DATASET,
 			})) as { data: { results?: unknown[] } };
@@ -442,7 +442,7 @@ describe("GBIF Group C — root usages & parser", () => {
 
 	itWhen(
 		"parseSpeciesName parses a scientific name into an array",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "parseSpeciesName", {
 				name: "Canis lupus",
 			})) as { data: unknown[] };
@@ -460,7 +460,7 @@ describe("GBIF Group C — root usages & parser", () => {
 describe("GBIF Group D — occurrence reads", () => {
 	itWhen(
 		"getOccurrence returns a single record",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getOccurrence", {
 				key: String(OCCURRENCE),
 			})) as { data: { key?: unknown } };
@@ -472,7 +472,7 @@ describe("GBIF Group D — occurrence reads", () => {
 
 	itWhen(
 		"searchOccurrences returns results via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchOccurrences", {
 				taxonKey: String(WOLF),
 			})) as { items: unknown[] };
@@ -484,7 +484,7 @@ describe("GBIF Group D — occurrence reads", () => {
 
 	itWhen(
 		"getOccurrenceVerbatim returns the verbatim record",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getOccurrenceVerbatim", {
 				key: String(OCCURRENCE),
 			})) as { data: object };
@@ -496,7 +496,7 @@ describe("GBIF Group D — occurrence reads", () => {
 
 	itWhen(
 		"getOccurrenceFragment returns the raw fragment record",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getOccurrenceFragment", {
 				key: String(OCCURRENCE),
 			})) as { data: { basisOfRecord?: unknown } };
@@ -508,7 +508,7 @@ describe("GBIF Group D — occurrence reads", () => {
 
 	itWhen(
 		"countOccurrences returns a bare positive number",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "countOccurrences", {
 				taxonKey: String(WOLF),
 			})) as { data: unknown };
@@ -526,7 +526,7 @@ describe("GBIF Group D — occurrence reads", () => {
 describe("GBIF Group E — literature", () => {
 	itWhen(
 		"searchLiterature returns results via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchLiterature", {
 				q: "biodiversity",
 			})) as { items: unknown[] };
@@ -538,7 +538,7 @@ describe("GBIF Group E — literature", () => {
 
 	itWhen(
 		"getLiterature returns a single item",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getLiterature", {
 				uuid: LIT_UUID,
 			})) as { data: object };

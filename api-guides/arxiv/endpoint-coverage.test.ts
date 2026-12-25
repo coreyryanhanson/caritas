@@ -15,7 +15,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "arxiv.org";
@@ -30,7 +30,7 @@ const KNOWN_ID = "cond-mat/0011267";
 describe("arXiv live integration smoke", () => {
 	itWhen(
 		"parses and loads the arXiv recipe from a temp user dir",
-		withTempDirs("arxiv")(async ({ guidesDir }) => {
+		withTempGuideDir("arxiv")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -47,7 +47,7 @@ describe("arXiv live integration smoke", () => {
 
 	itWhen(
 		"search fetches a clean first page with unprefixed fields and serverTotal (A2)",
-		withTempDirs("arxiv")(async ({ guidesDir }) => {
+		withTempGuideDir("arxiv")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "search", {
 				search_query: "all:electron",
 			})) as { items: Record<string, unknown>[]; serverTotal?: number };
@@ -70,7 +70,7 @@ describe("arXiv live integration smoke", () => {
 
 	itWhen(
 		"fetchByIds fetches a single known ID as a boxed one-entry array (A1)",
-		withTempDirs("arxiv")(async ({ guidesDir }) => {
+		withTempGuideDir("arxiv")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "fetchByIds", {
 				id_list: KNOWN_ID,
 			})) as { items: Record<string, unknown>[]; serverTotal?: number };
@@ -85,7 +85,7 @@ describe("arXiv live integration smoke", () => {
 
 	itWhen(
 		"searchRecent lists recent results for a category with recency sort defaulted",
-		withTempDirs("arxiv")(async ({ guidesDir }) => {
+		withTempGuideDir("arxiv")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchRecent", {
 				search_query: "cat:cs.LG",
 			})) as { items: Record<string, unknown>[]; serverTotal?: number };
@@ -100,7 +100,7 @@ describe("arXiv live integration smoke", () => {
 
 	itWhen(
 		"search with a guaranteed-no-match query returns empty items and serverTotal 0",
-		withTempDirs("arxiv")(async ({ guidesDir }) => {
+		withTempGuideDir("arxiv")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "search", {
 				search_query: "ti:zzzzzzzzzzzzqqqqqqqq",
 			})) as { items: unknown[]; serverTotal?: number };

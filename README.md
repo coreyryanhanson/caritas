@@ -55,7 +55,6 @@ api-guides/<slug(shortName)>/
 ├── helper.ts                      ← optional; a transform the recipe can't express
 ├── endpoint-coverage.test.ts      ← live coverage; runs under HOST_INTEGRATION=1
 ├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
-├── guide.test.ts                  ← optional bare-CI recipe contract pins
 ├── helper.test.ts / transform.test.ts  ← present iff helper.ts exists
 └── spec/                          ← optional cached docs (local dev only, gitignored)
 ```

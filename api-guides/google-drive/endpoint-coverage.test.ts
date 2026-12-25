@@ -1,14 +1,16 @@
 /**
  * Google Drive v3 recipe validity tests — endpoint coverage + live fetch sanity.
  *
- * Live (HOST_INTEGRATION=1): parses the recipe, executes every defined
- * operation against the live endpoint, and asserts the response has the
- * expected shape. Download executor semantics (accept substitution,
- * missing-`saveTo` refusal, temp/rename mechanics) are host functionality —
- * tested in pi-lean-host's axis suite, not duplicated here. The download
- * tests here assert the DOMAIN shape: bytes + md5 against the metadata
- * record's own integrity fields, the streamed content type, and the
- * HTTP-error path writing no file.
+ * Always-on: parses the recipe and pins its domain alias, OAuth2 shape,
+ * operation set, and download ops.
+ *
+ * Live (HOST_INTEGRATION=1): executes every defined operation against the live
+ * endpoint and asserts the response has the expected shape. Download executor
+ * semantics (accept substitution, missing-`saveTo` refusal, temp/rename
+ * mechanics) are host functionality — tested in pi-lean-host's axis suite, not
+ * duplicated here. The download tests here assert the DOMAIN shape: bytes + md5
+ * against the metadata record's own integrity fields, the streamed content
+ * type, and the HTTP-error path writing no file.
  *
  * The sweep paces itself (~1 s between calls): bursts of serial resolve-op
  * executions can trigger transient Google-side 403 gating that clears on
@@ -19,12 +21,12 @@
 
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import { describe, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
 	withTempFile,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "google-drive";
@@ -154,13 +156,13 @@ async function findCommentedFile(
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// Parsing baseline
+// Recipe structure
 // ═══════════════════════════════════════════════════════════════════
 
-describe("Google Drive v3 live integration smoke", () => {
-	itWhen(
-		"parses and loads the Google Drive v3 recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+describe("Google Drive v3 recipe structure (always-on)", () => {
+	it(
+		"declares its domains, oauth2 shape, operation set, and download ops",
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -169,6 +171,7 @@ describe("Google Drive v3 live integration smoke", () => {
 			expect(loaded.malformed).toHaveLength(0);
 
 			const guide = loaded.guides["google-drive"]!;
+			expect(guide.domains).toEqual(["google-drive", "drive.google.com"]);
 			expect(guide.apiHost).toBe("https://www.googleapis.com/drive/v3");
 			expect(guide.auth.kind).toBe("oauth2");
 			// Mint-time refresh-token availability — dropping these makes the
@@ -199,7 +202,7 @@ describe("Google Drive v3 live integration smoke", () => {
 describe("Google Drive v3 Group A — metadata and listing", () => {
 	itWhen(
 		"aboutGet returns the user and storageQuota",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "aboutGet")) as {
 				data: { user: unknown; storageQuota: unknown };
 			};
@@ -211,7 +214,7 @@ describe("Google Drive v3 Group A — metadata and listing", () => {
 
 	itWhen(
 		"filesList returns files via the cursor paginator (supportsAllDrives default)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "filesList", {
 				pageSize: "10",
 				trashed: "false",
@@ -224,7 +227,7 @@ describe("Google Drive v3 Group A — metadata and listing", () => {
 
 	itWhen(
 		"filesGet returns a metadata record for a listed file",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const file = await discoverFile(guidesDir);
 			const result = (await fetchOp(guidesDir, "filesGet", {
 				fileId: file.id,
@@ -245,7 +248,7 @@ describe("Google Drive v3 Group A — metadata and listing", () => {
 describe("Google Drive v3 Group B — single-resource reads", () => {
 	itWhen(
 		"permissionsList + permissionsGet walk a real permission ID",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const file = await discoverFile(guidesDir);
 			const list = (await fetchOp(guidesDir, "permissionsList", {
 				fileId: file.id,
@@ -264,7 +267,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 
 	itWhen(
 		"revisionsList + revisionsGet walk a real revision ID (skip when the account has no Docs file)",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
 			const doc = await discoverDoc(guidesDir);
 			if (!doc) {
 				ctx?.skip(
@@ -289,7 +292,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 
 	itWhen(
 		"changesGetStartPageToken seeds changesList",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const seed = (await fetchOp(guidesDir, "changesGetStartPageToken")) as {
 				data: { startPageToken: string };
 			};
@@ -314,7 +317,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 
 	itWhen(
 		"drivesList lists shared drives",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const list = (await fetchOp(guidesDir, "drivesList")) as {
 				data: { drives: { id: string }[] };
 			};
@@ -325,7 +328,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 
 	itWhen(
 		"drivesGet fetches a real shared drive (skip when the account has none)",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
 			const list = (await fetchOp(guidesDir, "drivesList")) as {
 				data: { drives: { id: string }[] };
 			};
@@ -344,7 +347,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 
 	itWhen(
 		"appsList lists apps visible to the token",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const list = (await fetchOp(guidesDir, "appsList")) as {
 				data: { items: { id: string }[] };
 			};
@@ -355,7 +358,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 
 	itWhen(
 		"appsGet fetches a real app ID (skip when the token exposes none)",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
 			const list = (await fetchOp(guidesDir, "appsList")) as {
 				data: { items: { id: string }[] };
 			};
@@ -374,7 +377,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 
 	itWhen(
 		"filesListLabels and approvalsList answer 200 with their (possibly empty) envelopes",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const file = await discoverFile(guidesDir);
 			const labels = (await fetchOp(guidesDir, "filesListLabels", {
 				fileId: file.id,
@@ -391,7 +394,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 
 	itWhen(
 		"commentsGet and repliesList walk a real comment (skip when no file has comments)",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
 			const fixture = await findCommentedFile(guidesDir);
 			if (!fixture) {
 				ctx?.skip("no comment-bearing file in the account's first page");
@@ -414,7 +417,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 
 	itWhen(
 		"repliesGet fetches a real reply (skip when no comment has replies)",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
 			const fixture = await findCommentedFile(guidesDir);
 			if (!fixture?.replyId) {
 				ctx?.skip("no comment with replies in the account's first page");
@@ -438,7 +441,7 @@ describe("Google Drive v3 Group B — single-resource reads", () => {
 describe("Google Drive v3 Group C — byte downloads", () => {
 	itWhen(
 		"filesDownload streams the file to saveTo, byte- and md5-verified against the metadata record",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const file = await discoverFile(guidesDir);
 			await withTempFile("gdrive-download-", "download.bin", async (dest) => {
 				const result = (await fetchOp(
@@ -466,7 +469,7 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 
 	itWhen(
 		"revisionsDownload streams a revision blob to saveTo",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const file = await discoverFile(guidesDir);
 			const list = (await fetchOp(guidesDir, "revisionsList", {
 				fileId: file.id,
@@ -493,7 +496,7 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 
 	itWhen(
 		"filesExport streams a Google Docs file's export to saveTo (skip when the account has no Docs file)",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
 			const doc = await discoverDoc(guidesDir);
 			if (!doc) {
 				ctx?.skip(
@@ -520,7 +523,7 @@ describe("Google Drive v3 Group C — byte downloads", () => {
 
 	itWhen(
 		"filesDownload surfaces a missing file as an HTTP 404 error, not a written file",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await withTempFile(
 				"gdrive-download-404-",
 				"missing.bin",

@@ -12,7 +12,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "earthquake.usgs.gov";
@@ -29,7 +29,7 @@ const fetchOp = createResolveOpFn(DOMAIN);
 describe("USGS live integration smoke", () => {
 	itWhen(
 		"parses and loads the USGS recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -78,7 +78,7 @@ describe("USGS Group A — summary feeds", () => {
 	for (const [name, suffix] of FEEDS) {
 		itWhen(
 			`${name} returns a GeoJSON FeatureCollection for ${suffix}.geojson`,
-			withTempDirs(DIR)(async ({ guidesDir }) => {
+			withTempGuideDir(DIR)(async ({ guidesDir }) => {
 				const result = (await fetchOp(guidesDir, name)) as {
 					data: {
 						type?: unknown;
@@ -102,7 +102,7 @@ describe("USGS Group A — summary feeds", () => {
 describe("USGS Group B — event detail", () => {
 	itWhen(
 		"getDetail returns a single Feature for an event id taken from the all_day feed",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Pick a real event id from the feed (all_day is reliably populated).
 			const feed = (await fetchOp(guidesDir, "getAllDay")) as {
 				data: { features?: { id?: string }[] };
@@ -131,7 +131,7 @@ describe("USGS Group B — event detail", () => {
 describe("USGS Group C — FDSN event query", () => {
 	itWhen(
 		"queryEvents fetches the first page via the declared paginate executor",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// No params: offset seeds from the recipe default (1 — USGS rejects
 			// offset=0), limit from pagination config (50), single page.
 			const result = (await fetchOp(guidesDir, "queryEvents")) as {
@@ -166,7 +166,7 @@ describe("USGS Group C — FDSN event query", () => {
 describe("USGS Group D — FDSN event count", () => {
 	itWhen(
 		"countEvents returns a count (bare number) for a bounded window",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "countEvents", {
 				starttime: "2026-07-01",
 				endtime: "2026-07-02",
@@ -187,7 +187,7 @@ describe("USGS Group D — FDSN event count", () => {
 describe("USGS Group E — FDSN service metadata", () => {
 	itWhen(
 		"listCatalogs returns the catalog list (XML, regardless of Accept)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listCatalogs")) as {
 				data: { Catalogs?: { Catalog?: unknown } };
 			};
@@ -199,7 +199,7 @@ describe("USGS Group E — FDSN service metadata", () => {
 
 	itWhen(
 		"listContributors returns the contributor list (XML, regardless of Accept)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listContributors")) as {
 				data: { Contributors?: { Contributor?: unknown } };
 			};
@@ -211,7 +211,7 @@ describe("USGS Group E — FDSN service metadata", () => {
 
 	itWhen(
 		"getApplicationJson returns the FDSN parameter description",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getApplicationJson")) as {
 				data: { catalogs?: unknown[] };
 			};
@@ -223,7 +223,7 @@ describe("USGS Group E — FDSN service metadata", () => {
 
 	itWhen(
 		"getApplicationWadl returns the WADL interface description (XML)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getApplicationWadl")) as {
 				data: Record<string, unknown>;
 			};
@@ -235,7 +235,7 @@ describe("USGS Group E — FDSN service metadata", () => {
 
 	itWhen(
 		"getVersion returns the service version string (plain text)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getVersion")) as {
 				data: unknown;
 			};

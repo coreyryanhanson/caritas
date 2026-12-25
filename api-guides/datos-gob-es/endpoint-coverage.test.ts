@@ -12,7 +12,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "datos.gob.es";
@@ -43,7 +43,7 @@ function unwrapItems(result: unknown): unknown[] {
 describe("datos.gob.es live integration smoke", () => {
 	itWhen(
 		"listDatasets returns an LDA envelope with non-empty items",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "listDatasets");
 			expect(unwrapItems(result).length).toBeGreaterThan(0);
 		}),
@@ -52,7 +52,7 @@ describe("datos.gob.es live integration smoke", () => {
 
 	itWhen(
 		"parses and loads the datos.gob.es recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -96,7 +96,7 @@ describe("datos.gob.es Group A — dataset search/lookup", () => {
 	for (const [name, params] of SEARCH_OPS) {
 		itWhen(
 			`${name} returns an LDA envelope with non-empty items`,
-			withTempDirs(DIR)(async ({ guidesDir }) => {
+			withTempGuideDir(DIR)(async ({ guidesDir }) => {
 				const result = await fetchOp(guidesDir, name, params);
 				const items = unwrapItems(result);
 				expect(items.length).toBeGreaterThan(0);
@@ -107,7 +107,7 @@ describe("datos.gob.es Group A — dataset search/lookup", () => {
 
 	itWhen(
 		"getDatasetById returns the envelope for a dataset id taken from listDatasets",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Derive a real dataset id from the browse list's first item.
 			const browse = await fetchOp(guidesDir, "listDatasets");
 			const first = unwrapItems(browse)[0] as { _about?: string } | undefined;
@@ -128,7 +128,7 @@ describe("datos.gob.es Group A — dataset search/lookup", () => {
 describe("datos.gob.es Group B — distributions", () => {
 	itWhen(
 		"listDistributions returns an LDA envelope with non-empty items",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "listDistributions");
 			expect(unwrapItems(result).length).toBeGreaterThan(0);
 		}),
@@ -137,7 +137,7 @@ describe("datos.gob.es Group B — distributions", () => {
 
 	itWhen(
 		"searchDistributionsByDataset returns distributions for a dataset id from listDatasets",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const browse = await fetchOp(guidesDir, "listDatasets");
 			const first = unwrapItems(browse)[0] as { _about?: string } | undefined;
 			const id = first?._about?.split("/").pop();
@@ -159,7 +159,7 @@ describe("datos.gob.es Group B — distributions", () => {
 
 	itWhen(
 		"searchDistributionsByFormat returns distributions for format token csv",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "searchDistributionsByFormat", {
 				format: "csv",
 			});
@@ -176,7 +176,7 @@ describe("datos.gob.es Group B — distributions", () => {
 describe("datos.gob.es Group C — lookup tables", () => {
 	itWhen(
 		"listPublishers returns an LDA envelope with non-empty items",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "listPublishers");
 			expect(unwrapItems(result).length).toBeGreaterThan(0);
 		}),
@@ -191,7 +191,7 @@ describe("datos.gob.es Group C — lookup tables", () => {
 	// gate) skips this; live is best-effort per the plan's C2 rule.
 	itWhen(
 		"listSpatial returns an LDA envelope with non-empty items",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "listSpatial");
 			expect(unwrapItems(result).length).toBeGreaterThan(0);
 		}),
@@ -200,7 +200,7 @@ describe("datos.gob.es Group C — lookup tables", () => {
 
 	itWhen(
 		"listThemes returns an LDA envelope with non-empty items",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "listThemes");
 			expect(unwrapItems(result).length).toBeGreaterThan(0);
 		}),
@@ -215,7 +215,7 @@ describe("datos.gob.es Group C — lookup tables", () => {
 describe("datos.gob.es Group D — NTI public sector", () => {
 	itWhen(
 		"listPublicSectors returns an LDA envelope with non-empty items",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "listPublicSectors");
 			expect(unwrapItems(result).length).toBeGreaterThan(0);
 		}),
@@ -224,7 +224,7 @@ describe("datos.gob.es Group D — NTI public sector", () => {
 
 	itWhen(
 		"getPublicSectorById returns the envelope for sector slug comercio",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "getPublicSectorById", {
 				id: "comercio",
 			});
@@ -245,7 +245,7 @@ describe("datos.gob.es Group D — NTI public sector", () => {
 describe("datos.gob.es Group E — NTI territory", () => {
 	itWhen(
 		"listProvinces returns an LDA envelope with non-empty items",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "listProvinces");
 			expect(unwrapItems(result).length).toBeGreaterThan(0);
 		}),
@@ -254,7 +254,7 @@ describe("datos.gob.es Group E — NTI territory", () => {
 
 	itWhen(
 		"getProvinceById returns the envelope for province Madrid",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "getProvinceById", {
 				id: "Madrid",
 			});
@@ -269,7 +269,7 @@ describe("datos.gob.es Group E — NTI territory", () => {
 
 	itWhen(
 		"listAutonomousRegions returns an LDA envelope with non-empty items",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "listAutonomousRegions");
 			expect(unwrapItems(result).length).toBeGreaterThan(0);
 		}),
@@ -278,7 +278,7 @@ describe("datos.gob.es Group E — NTI territory", () => {
 
 	itWhen(
 		"getAutonomousRegionById returns the envelope for region Comunidad-Madrid",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "getAutonomousRegionById", {
 				id: "Comunidad-Madrid",
 			});
@@ -293,7 +293,7 @@ describe("datos.gob.es Group E — NTI territory", () => {
 
 	itWhen(
 		"getCountrySpain returns the envelope for the España country resource",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await fetchOp(guidesDir, "getCountrySpain");
 			const items = unwrapItems(result);
 			expect(items.length).toBeGreaterThan(0);

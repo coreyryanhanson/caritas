@@ -29,7 +29,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "stripe.com";
@@ -216,7 +216,7 @@ describe("Stripe recipe (structure — always runs)", () => {
 describe("Stripe live integration (authenticated)", () => {
 	itWhen(
 		"listCustomers fetches a single page with the key injected from the store",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listCustomers",
@@ -233,7 +233,7 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"gatherAll walk terminates cleanly via has_more (no ceiling, cursor advances, no overlap)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listCustomers",
@@ -294,7 +294,7 @@ describe("Stripe live integration (authenticated)", () => {
 	for (const op of stripeForLoop[DIR]!.operations.filter(isUnkeyedPaginateOp)) {
 		itWhen(
 			`${op.name} (${op.path}) returns the Stripe list envelope`,
-			withTempDirs(DIR)(async ({ guidesDir }) => {
+			withTempGuideDir(DIR)(async ({ guidesDir }) => {
 				const result = (await fetchOp(guidesDir, op.name)) as PaginateResult;
 				const secrets = await secretValues(guidesDir);
 				expect(result.pages).toBe(1);
@@ -317,7 +317,7 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listPaymentMethods drives its required `type` param (default card)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listPaymentMethods",
@@ -334,7 +334,7 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listReportTypes pages with the op-level override (no limit param sent)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listReportTypes",
@@ -351,7 +351,7 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"getBalance + getTaxSettings retrieves return their singleton objects",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const balanceRes = (await fetchOp(
 				guidesDir,
 				"getBalance",
@@ -375,7 +375,7 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listSubscriptionItems walks items of the first subscription",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
 			const walk = (await fetchOp(
 				guidesDir,
 				"listSubscriptions",
@@ -398,7 +398,7 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listInvoiceLineItems walks lines of the first invoice",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
 			const walk = (await fetchOp(guidesDir, "listInvoices")) as PaginateResult;
 			const invoiceId = (
 				walk.items[0] as Record<string, unknown> | undefined
@@ -418,7 +418,7 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listCustomerBalanceTransactions walks the first customer's ledger",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
 			const walk = (await fetchOp(
 				guidesDir,
 				"listCustomers",

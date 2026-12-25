@@ -26,7 +26,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createResolveOpOutcomeFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "mastodon.social";
@@ -155,7 +155,7 @@ function expectNoTokenOnUrls(
 describe("Mastodon recipe structure (always-on)", () => {
 	it(
 		"declares the oauth2 authorization_code + PKCE shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -183,7 +183,7 @@ describe("Mastodon recipe structure (always-on)", () => {
 
 	it(
 		"declares the full read-only op surface, all GET via restGet",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -214,7 +214,7 @@ describe("Mastodon recipe structure (always-on)", () => {
 describe("Mastodon live integration (oauth2 authorization_code)", () => {
 	itWhen(
 		"verifyCredentials returns the token's own account",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "verifyCredentials"))!;
 			const account = (outcome.result as RestGetResult).data as Record<
 				string,
@@ -232,7 +232,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"myProfile + preferences read the token user's own settings",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const profileData = (await runOp(guidesDir, "myProfile"))!;
 			const profile = (profileData.result as RestGetResult).data as Record<
 				string,
@@ -249,7 +249,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"markers returns the saved home-timeline position",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const outcome = (await runOp(guidesDir, "markers", {
 				timeline: "home",
 			}))!;
@@ -261,7 +261,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"home + public + tag timelines return status arrays",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const homeOutcome = (await runOp(guidesDir, "homeTimeline", {
 				limit: 2,
 			}))!;
@@ -301,7 +301,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"linkTimeline reads statuses for a live trending link",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Derive the URL from the live trending-links feed so the pin
 			// can't rot (a non-trending URL is a hard 404 "Record not found").
 			const linksOutcome = (await runOp(guidesDir, "trendsLinks", {
@@ -320,7 +320,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"trends (tags, statuses, links) return arrays",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			for (const op of ["trendsTags", "trendsStatuses", "trendsLinks"]) {
 				const outcome = (await runOp(guidesDir, op))!;
 				expect(Array.isArray((outcome.result as RestGetResult).data)).toBe(
@@ -332,7 +332,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"private mailbox lists are arrays",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			for (const op of [
 				"favourites",
 				"bookmarks",
@@ -352,7 +352,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"notifications v1 + grouped v2 + unread counts + policy + requests",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const notifOutcome = (await runOp(guidesDir, "notifications", {
 				limit: 2,
 			}))!;
@@ -398,7 +398,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"notification + group sub-resources read live records when present",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// A single-notification read needs a live id; skip when the
 			// mailbox is empty (bad ids are hard 404s, not empty signals).
 			const notifsData = (await runOp(guidesDir, "notifications", {
@@ -439,7 +439,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"account reads the pinned @Mastodon account; accounts(id)+relationships resolve",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const one = (await runOp(guidesDir, "account", {
 				id: MASTODON_ID,
 			}))!;
@@ -483,7 +483,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"lookup + searchAccounts + search + suggestions + directory resolve",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const lookup = (await runOp(guidesDir, "lookupAccount", {
 				acct: MASTODON_ACCT,
 			}))!;
@@ -526,7 +526,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"account family reads on the pinned account",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const statusOutcome = (await runOp(guidesDir, "accountStatuses", {
 				id: MASTODON_ID,
 				limit: 2,
@@ -593,7 +593,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"tags + featured tags resolve",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const followed = (await runOp(guidesDir, "followedTags"))!;
 			expect(Array.isArray((followed.result as RestGetResult).data)).toBe(true);
 
@@ -617,7 +617,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"lists + filters are arrays; sub-resources read live records when present",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// The account currently holds no lists or filters — assert the
 			// empty parents and only walk sub-resources when they exist.
 			const listsOutcome = (await runOp(guidesDir, "lists"))!;
@@ -687,7 +687,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"instance family returns instance metadata",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const v2 = (await runOp(guidesDir, "instanceV2"))!;
 			const v2Data = (v2.result as RestGetResult).data as {
 				domain: string;
@@ -723,7 +723,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"customEmojis + announcements + health respond",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const emojis = (await runOp(guidesDir, "customEmojis"))!;
 			expect(Array.isArray((emojis.result as RestGetResult).data)).toBe(true);
 
@@ -739,7 +739,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"oembed returns embed info for a live status URL",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Derive the URL from the pinned account's latest post (the
 			// oembed url param must be a real status URL).
 			const latest = (await runOp(guidesDir, "accountStatuses", {
@@ -761,7 +761,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"poll detail read on a live poll when the tag timeline carries one",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// One scan of a busy hashtag for a status carrying a poll; runs
 			// the poll sub-resource read when found (poll ids have no
 			// zero-args empty shape). GET /api/v1/media/:id is excluded — it
@@ -785,7 +785,7 @@ describe("Mastodon live integration (oauth2 authorization_code)", () => {
 
 	itWhen(
 		"annualReports returns the envelope; report sub-resources read live records when present",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const reports = (await runOp(guidesDir, "annualReports"))!;
 			const envelope = (reports.result as RestGetResult).data as {
 				annual_reports: Array<{ year: number }>;

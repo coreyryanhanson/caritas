@@ -13,7 +13,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "loc.gov";
@@ -36,7 +36,7 @@ const TEST_COLLECTION = "vietnam-era-pow-mia-database";
 describe("LoC live integration smoke", () => {
 	itWhen(
 		"parses and loads the LoC recipe from a temp user dir",
-		withTempDirs("library-of-congress")(async ({ guidesDir }) => {
+		withTempGuideDir("library-of-congress")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -53,7 +53,7 @@ describe("LoC live integration smoke", () => {
 
 	itWhen(
 		"listSearch fetches first page via the declared paginate executor",
-		withTempDirs("library-of-congress")(async ({ guidesDir }) => {
+		withTempGuideDir("library-of-congress")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listSearch", {
 				q: "earthquake",
 			})) as { items: unknown[] };
@@ -65,7 +65,7 @@ describe("LoC live integration smoke", () => {
 
 	itWhen(
 		"getItem fetches a single item record",
-		withTempDirs("library-of-congress")(async ({ guidesDir }) => {
+		withTempGuideDir("library-of-congress")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getItem", {
 				id: TEST_ITEM_ID,
 			})) as { data: Record<string, unknown> };
@@ -84,7 +84,7 @@ describe("LoC live integration smoke", () => {
 describe("LoC Group A — collections", () => {
 	itWhen(
 		"listCollections returns a non-empty results array with nextLink pagination",
-		withTempDirs("library-of-congress")(async ({ guidesDir }) => {
+		withTempGuideDir("library-of-congress")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listCollections")) as {
 				items: unknown[];
 			};
@@ -96,7 +96,7 @@ describe("LoC Group A — collections", () => {
 
 	itWhen(
 		"getCollection returns collection metadata (title present)",
-		withTempDirs("library-of-congress")(async ({ guidesDir }) => {
+		withTempGuideDir("library-of-congress")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getCollection", {
 				name: TEST_COLLECTION,
 			})) as { data: Record<string, unknown> };
@@ -115,7 +115,7 @@ describe("LoC Group A — collections", () => {
 describe("LoC Group B — items by format", () => {
 	itWhen(
 		"listItemsByFormat returns a non-empty results array for format=maps",
-		withTempDirs("library-of-congress")(async ({ guidesDir }) => {
+		withTempGuideDir("library-of-congress")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listItemsByFormat", {
 				format: "maps",
 			})) as { items: unknown[] };
@@ -133,7 +133,7 @@ describe("LoC Group B — items by format", () => {
 describe("LoC Group C — search index", () => {
 	itWhen(
 		"searchFieldIndex returns a non-empty facets array for field=location",
-		withTempDirs("library-of-congress")(async ({ guidesDir }) => {
+		withTempGuideDir("library-of-congress")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchFieldIndex", {
 				field: "location",
 			})) as { items: unknown[] };
@@ -151,7 +151,7 @@ describe("LoC Group C — search index", () => {
 describe("LoC Group D — resource endpoint", () => {
 	itWhen(
 		"getResource returns the resource object for a real resource id",
-		withTempDirs("library-of-congress")(async ({ guidesDir }) => {
+		withTempGuideDir("library-of-congress")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getResource", {
 				resource_id: TEST_RESOURCE_ID,
 			})) as { data: Record<string, unknown> };

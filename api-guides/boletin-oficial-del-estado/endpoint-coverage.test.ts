@@ -13,7 +13,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "boe.es";
@@ -29,7 +29,7 @@ const fetchOp = createResolveOpFn(DOMAIN);
 describe("BOE live integration smoke", () => {
 	itWhen(
 		"parses and loads the BOE recipe from a temp user dir",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -48,7 +48,7 @@ describe("BOE live integration smoke", () => {
 
 	itWhen(
 		"listConsolidada fetches first page via the declared paginate executor",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listConsolidada")) as {
 				items: unknown[];
 			};
@@ -63,7 +63,7 @@ describe("BOE live integration smoke", () => {
 
 	itWhen(
 		"getConsolidada fetches XML from the live BOE endpoint",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getConsolidada", {
 				id: "BOE-A-2021-21346",
 			})) as { data: unknown };
@@ -75,7 +75,7 @@ describe("BOE live integration smoke", () => {
 
 	itWhen(
 		"getSumario fetches diary summary from the live BOE endpoint",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSumario", {
 				fecha: "20250101",
 			})) as { data: Record<string, unknown> };
@@ -94,7 +94,7 @@ describe("BOE live integration smoke", () => {
 describe("BOE Group A — BORME sumario", () => {
 	itWhen(
 		"getSumarioBorme fetches BORME diary summary for a known publication date",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSumarioBorme", {
 				fecha: "20250102",
 			})) as { data: Record<string, unknown> };
@@ -106,7 +106,7 @@ describe("BOE Group A — BORME sumario", () => {
 
 	itWhen(
 		"getSumarioBorme returns 404 for a non-publication date",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const { HelperError } = await import("pi-lean-host/core/helpers.js");
 			await expect(
 				fetchOp(guidesDir, "getSumarioBorme", { fecha: "20250101" }),
@@ -123,7 +123,7 @@ describe("BOE Group A — BORME sumario", () => {
 describe("BOE Group B — consolidada sub-resources", () => {
 	itWhen(
 		"getConsolidadaMetadatos returns JSON metadata for a known norm",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getConsolidadaMetadatos", {
 				id: "BOE-A-2021-21346",
 			})) as { data: Record<string, unknown> };
@@ -135,7 +135,7 @@ describe("BOE Group B — consolidada sub-resources", () => {
 
 	itWhen(
 		"getConsolidadaAnalisis returns JSON analysis for a known norm",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getConsolidadaAnalisis", {
 				id: "BOE-A-2021-21346",
 			})) as { data: Record<string, unknown> };
@@ -147,7 +147,7 @@ describe("BOE Group B — consolidada sub-resources", () => {
 
 	itWhen(
 		"getConsolidadaTextoIndice returns JSON index for a known norm",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getConsolidadaTextoIndice", {
 				id: "BOE-A-2021-21346",
 			})) as { data: Record<string, unknown> };
@@ -159,7 +159,7 @@ describe("BOE Group B — consolidada sub-resources", () => {
 
 	itWhen(
 		"getConsolidadaMetadataEli returns XML ELI metadata for a known norm",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getConsolidadaMetadataEli", {
 				id: "BOE-A-2021-21346",
 			})) as { data: unknown };
@@ -171,7 +171,7 @@ describe("BOE Group B — consolidada sub-resources", () => {
 
 	itWhen(
 		"getConsolidadaTexto returns XML full text for a known norm",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getConsolidadaTexto", {
 				id: "BOE-A-2021-21346",
 			})) as { data: unknown };
@@ -183,7 +183,7 @@ describe("BOE Group B — consolidada sub-resources", () => {
 
 	itWhen(
 		"getConsolidadaTextoBloque returns XML for a block id obtained from the index",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			// Obtain a valid id_bloque from the index first.
 			const index = (await fetchOp(guidesDir, "getConsolidadaTextoIndice", {
 				id: "BOE-A-2021-21346",
@@ -227,7 +227,7 @@ describe("BOE Group C — auxiliary lookup tables", () => {
 	for (const name of AUX_TABLES) {
 		itWhen(
 			`${name} returns a non-empty code→text map`,
-			withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+			withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 				const result = (await fetchOp(guidesDir, name)) as {
 					data: Record<string, unknown>;
 				};

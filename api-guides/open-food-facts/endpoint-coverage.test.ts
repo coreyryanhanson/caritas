@@ -25,7 +25,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "open-food-facts";
@@ -104,7 +104,7 @@ const CODE_B = "8437011606013"; // Sucrine 3 pièces
 describe("Open Food Facts recipe parses", () => {
 	it(
 		"parses cleanly with the page-style pagination block and all 9 ops",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -150,7 +150,7 @@ describe("Open Food Facts recipe parses", () => {
 describe("Open Food Facts live integration smoke", () => {
 	itWhen(
 		"searchProducts fetches a first page with the numeric count as serverTotal",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchProducts", {
 				categories_tags_en: "Yogurts",
 				page_size: 5,
@@ -174,7 +174,7 @@ describe("Open Food Facts live integration smoke", () => {
 
 	itWhen(
 		"searchProducts gatherAll walks past page 1 with incrementing ?page=N",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await pacedPaginate(
 				guidesDir,
 				"searchProducts",
@@ -206,7 +206,7 @@ describe("Open Food Facts live integration smoke", () => {
 
 	itWhen(
 		"passthrough forwards undeclared tag filters (OR grammar) onto the wire",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchProducts", {
 				nutrition_grades_tags: "a|b",
 				page_size: 3,
@@ -228,7 +228,7 @@ describe("Open Food Facts live integration smoke", () => {
 describe("Open Food Facts Group A — products", () => {
 	itWhen(
 		"getProduct returns Nutella with a projected fields whitelist",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getProduct", {
 				barcode: BARCODE,
 				fields: "code,product_name,brands",
@@ -246,7 +246,7 @@ describe("Open Food Facts Group A — products", () => {
 
 	itWhen(
 		"getProduct returns HTTP 200 + status 0 for a missing barcode",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getProduct", {
 				barcode: "0000000000000",
 				fields: "code",
@@ -259,7 +259,7 @@ describe("Open Food Facts Group A — products", () => {
 
 	itWhen(
 		"getProductsByCodes returns all requested barcodes in one shot",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getProductsByCodes", {
 				code: `${CODE_A},${CODE_B}`,
 				fields: "code,product_name",
@@ -274,7 +274,7 @@ describe("Open Food Facts Group A — products", () => {
 
 	itWhen(
 		"extractIngredientsOcr reads the Moo Free cocoa-bar label via Google Cloud Vision",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "extractIngredientsOcr", {
 				code: OCR_BARCODE,
 				id: "ingredients_en",
@@ -298,7 +298,7 @@ describe("Open Food Facts Group A — products", () => {
 describe("Open Food Facts Group B — taxonomy & metadata", () => {
 	itWhen(
 		"getTaxonomyEntries returns the requested node with its parents",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getTaxonomyEntries", {
 				tagtype: "labels",
 				tags: "en:organic",
@@ -313,7 +313,7 @@ describe("Open Food Facts Group B — taxonomy & metadata", () => {
 
 	itWhen(
 		"listAttributeGroups returns the personal-search attribute groups",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listAttributeGroups", {
 				lc: "en",
 			})) as {
@@ -332,7 +332,7 @@ describe("Open Food Facts Group B — taxonomy & metadata", () => {
 
 	itWhen(
 		"listPreferences returns the four preference weights",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listPreferences", {
 				lc: "en",
 			})) as { data: { id?: string; factor?: number }[] };
@@ -359,7 +359,7 @@ describe("Open Food Facts Group B — taxonomy & metadata", () => {
 describe("Open Food Facts Group C — legacy helpers", () => {
 	itWhen(
 		"suggestTags returns display strings for a tag type",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "suggestTags", {
 				tagtype: "brands",
 				term: "danon",
@@ -375,7 +375,7 @@ describe("Open Food Facts Group C — legacy helpers", () => {
 
 	itWhen(
 		"getNutrientsTree returns the nutrient hierarchy",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getNutrientsTree", {
 				lc: "en",
 			})) as { data: { nutrients?: { id: string; nutrients?: unknown[] }[] } };

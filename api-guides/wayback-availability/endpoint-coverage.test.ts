@@ -20,7 +20,7 @@ import { describe, expect } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "archive.org"; // shared with the Item Metadata guide!
@@ -36,7 +36,7 @@ const fetchOp = createResolveOpFn(DOMAIN);
 describe("Wayback Availability live integration smoke", () => {
 	itWhen(
 		"loads as a second guide for archive.org alongside Item Metadata",
-		withTempDirs(
+		withTempGuideDir(
 			"internet-archive",
 			"wayback-availability",
 		)(async ({ guidesDir }) => {
@@ -76,7 +76,7 @@ describe("Wayback Availability live integration smoke", () => {
 describe("Wayback Availability Group A — getClosestSnapshot", () => {
 	itWhen(
 		"getClosestSnapshot resolves to the Availability guide over the shared domain",
-		withTempDirs(
+		withTempGuideDir(
 			"internet-archive",
 			"wayback-availability",
 		)(async ({ guidesDir }) => {
@@ -103,7 +103,7 @@ describe("Wayback Availability Group A — getClosestSnapshot", () => {
 
 	itWhen(
 		"getClosestSnapshot respects a timestamp via a plain key=value param",
-		withTempDirs(
+		withTempGuideDir(
 			"internet-archive",
 			"wayback-availability",
 		)(async ({ guidesDir }) => {
