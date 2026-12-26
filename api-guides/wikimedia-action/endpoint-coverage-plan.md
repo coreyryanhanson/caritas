@@ -286,5 +286,5 @@ Deviations from this frozen plan (each from a Phase 0 live probe):
 
 Tests: `endpoint-coverage.test.ts` created with 29 op assertions + 1 parse
 baseline (30 total), gated on `HOST_INTEGRATION=1`, using the shared
-`withTempDirs` harness and a per-file `fetchOp` dispatching `paginate` vs
+`withTempGuideDir` harness and a per-file `fetchOp` dispatching `paginate` vs
 `restGet`. Skipped in bare CI (all `it.skip`).

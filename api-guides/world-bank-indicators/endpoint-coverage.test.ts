@@ -13,16 +13,16 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "world-bank-indicators";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper) ──
 
-const fetchOp = createFetchOp("worldbank.org");
+const fetchOp = createResolveOpFn("worldbank.org");
 
 // ═══════════════════════════════════════════════════════════════════
 // Baseline: parse, sources first page
@@ -31,7 +31,7 @@ const fetchOp = createFetchOp("worldbank.org");
 describe("World Bank Indicators live integration", () => {
 	itWhen(
 		"parses and loads the World Bank Indicators recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -52,7 +52,7 @@ describe("World Bank Indicators live integration", () => {
 
 	itWhen(
 		"sources fetches the first page of the database catalog",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "sources")) as {
 				items: Array<{ id: string; code: string; name: string }>;
 			};
@@ -70,7 +70,7 @@ describe("World Bank Indicators live integration", () => {
 
 	itWhen(
 		"sources resolves the meta total via totalCountPath 0.total",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "sources", {
 				per_page: 10,
 			})) as { items: unknown[]; serverTotal?: number };
@@ -95,7 +95,7 @@ describe("World Bank Indicators live integration", () => {
 describe("World Bank Indicators catalog lists", () => {
 	itWhen(
 		"countries lists economies with region/incomeLevel/lendingType tables",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "countries", {
 				per_page: 5,
 			})) as { items: Array<{ id: string; region: { id: string } }> };
@@ -108,7 +108,7 @@ describe("World Bank Indicators catalog lists", () => {
 
 	itWhen(
 		"indicators lists the catalog and honors the source filter",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "indicators", {
 				per_page: 3,
 				source: "2",
@@ -123,7 +123,7 @@ describe("World Bank Indicators catalog lists", () => {
 
 	itWhen(
 		"topics lists catalog topics",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "topics")) as {
 				items: Array<{ id: string; value: string }>;
 			};
@@ -135,7 +135,7 @@ describe("World Bank Indicators catalog lists", () => {
 
 	itWhen(
 		"regions / incomeLevels / lendingTypes / languages list their slices",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const regions = (await fetchOp(guidesDir, "regions")) as {
 				items: Array<{ code: string; name: string }>;
 			};
@@ -169,7 +169,7 @@ describe("World Bank Indicators catalog lists", () => {
 describe("World Bank Indicators gets + data", () => {
 	itWhen(
 		"country resolves multiple codes through the {codes} path param",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "country", {
 				codes: "br;no",
 			})) as {
@@ -184,7 +184,7 @@ describe("World Bank Indicators gets + data", () => {
 
 	itWhen(
 		"indicator fetches one indicator's metadata by code",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "indicator", {
 				code: "NY.GDP.MKTP.CD",
 			})) as { items: Array<{ id: string; name: string }> };
@@ -196,7 +196,7 @@ describe("World Bank Indicators gets + data", () => {
 
 	itWhen(
 		"indicatorData returns per-observation records over a date range",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "indicatorData", {
 				countries: "br",
 				indicator: "NY.GDP.MKTP.CD",
@@ -220,7 +220,7 @@ describe("World Bank Indicators gets + data", () => {
 
 	itWhen(
 		"indicatorData honors mrv (most recent values)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "indicatorData", {
 				countries: "br;no",
 				indicator: "NY.GDP.MKTP.CD",
@@ -241,7 +241,7 @@ describe("World Bank Indicators gets + data", () => {
 describe("World Bank Indicators error envelope", () => {
 	itWhen(
 		"an invalid parameter throws the 200 error envelope as a structured error",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// page=-1 → HTTP 200 with [{"message":[{"id":"120","key":
 			// "Invalid value","value":"…"}]}] — an envelope that MISSES
 			// itemsPath "1" entirely (single-element array). errorPath fires
@@ -263,7 +263,7 @@ describe("World Bank Indicators error envelope", () => {
 
 	itWhen(
 		"indicatorData with an unknown country code throws the same envelope",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const error = await fetchOp(guidesDir, "indicatorData", {
 				countries: "bogus",
 				indicator: "NY.GDP.MKTP.CD",

@@ -18,7 +18,7 @@ pagination:
   pageParam: offset
   pageSizeParam: limit
   pageSize: 50
-verified: "2026-07-19"
+verified: "2026-12-06"
 docs: https://www.boe.es/datosabiertos/api/api.php
 operations:
   - name: listConsolidada

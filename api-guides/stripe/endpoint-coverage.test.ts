@@ -19,34 +19,34 @@
  * live in endpoint-coverage-plan.md — the frozen audit deliverable.
  */
 
-import type { ApiGuide, Operation } from "pi-lean-host/core/api-guide-types.js";
+import type { Operation } from "pi-lean-host/core/api-guide-types.js";
 import { loadApiGuidesFromDir } from "pi-lean-host/core/guide-catalog.js";
+import type {
+	PaginateResult,
+	RestGetResult,
+} from "pi-lean-host/core/helpers.js";
 import { describe, expect, it } from "vitest";
-import { itWhen, withTempDirs } from "../_shared/test-harness.js";
+import {
+	createResolveOpFn,
+	itWhen,
+	withTempGuideDir,
+} from "../_shared/test-harness.js";
 
 const DOMAIN = "stripe.com";
 const DIR = "stripe";
+const fetchOp = createResolveOpFn(DOMAIN);
 
-/** Point the guide store at the temp copy and resolve the Stripe guide. */
-async function loadGuide(guidesDir: string): Promise<ApiGuide> {
-	const { setUserGuidesDir, findGuidesByDomain } = await import(
-		"pi-lean-host/core/guide-store.js"
-	);
-	setUserGuidesDir(guidesDir);
-	return findGuidesByDomain(DOMAIN).at(-1)!.guide;
-}
-
-/** Resolve the stored key-injected auth opts for live calls. */
-async function authFor(guide: ApiGuide) {
+/** Resolve the stored key-injected secret values for URL-scrub assertions. */
+async function secretValues(guidesDir: string): Promise<string[]> {
 	const { resolveSecretHeaders } = await import("pi-lean-host/core/auth.js");
+	const guide = loadApiGuidesFromDir(guidesDir).guides[DIR]!;
+	if (guide.auth.kind !== "static-key") {
+		throw new Error("expected static-key auth for stripe");
+	}
 	const res = resolveSecretHeaders(guide.auth, DOMAIN);
 	expect(res.absentRequired).toEqual([]);
 	expect(res.headers["Authorization"]).toMatch(/^Bearer /);
-	return {
-		authHeaders: res.headers,
-		secretHeaderNames: new Set(["Authorization"]),
-		secretValues: Object.values(res.headers),
-	};
+	return Object.values(res.headers);
 }
 
 /** Paginate ops a plain `{}` call can drive: no required params and no
@@ -73,6 +73,7 @@ describe("Stripe recipe (structure — always runs)", () => {
 		const guide = loaded.guides[DIR]!;
 		expect(guide.domains).toContain(DOMAIN);
 		expect(guide.auth.kind).toBe("static-key");
+		if (guide.auth.kind !== "static-key") return;
 		expect(guide.auth.secretRefs).toEqual({
 			Authorization: { secret: "restricted_key", prefix: "Bearer " },
 		});
@@ -215,12 +216,11 @@ describe("Stripe recipe (structure — always runs)", () => {
 describe("Stripe live integration (authenticated)", () => {
 	itWhen(
 		"listCustomers fetches a single page with the key injected from the store",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const { paginate } = await import("pi-lean-host/core/helpers.js");
-			const guide = await loadGuide(guidesDir);
-			const op = guide.operations.find((o) => o.name === "listCustomers")!;
-			const auth = await authFor(guide);
-			const result = await paginate(guide.apiHost, op, {}, guide, auth);
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const result = (await fetchOp(
+				guidesDir,
+				"listCustomers",
+			)) as PaginateResult;
 			// Single page (no gatherAll): one request, well-formed items.
 			expect(result.pages).toBe(1);
 			expect(Array.isArray(result.items)).toBe(true);
@@ -233,15 +233,16 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"gatherAll walk terminates cleanly via has_more (no ceiling, cursor advances, no overlap)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const { paginate } = await import("pi-lean-host/core/helpers.js");
-			const guide = await loadGuide(guidesDir);
-			const op = guide.operations.find((o) => o.name === "listCustomers")!;
-			const auth = await authFor(guide);
-			const result = await paginate(guide.apiHost, op, {}, guide, {
-				...auth,
-				gatherAll: true,
-			});
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const result = (await fetchOp(
+				guidesDir,
+				"listCustomers",
+				{},
+				{
+					gatherAll: true,
+				},
+			)) as PaginateResult;
+			const secrets = await secretValues(guidesDir);
 			// Clean stop: the done-flag fired, not the ceiling.
 			expect(result.ceilingHit).toBe(false);
 			expect(result.pages).toBeGreaterThanOrEqual(1);
@@ -250,7 +251,8 @@ describe("Stripe live integration (authenticated)", () => {
 
 			// Cursor advance + non-overlap, computed from the walk itself
 			// (no hardcoded ids — the account's data is key-specific).
-			const pageSize = guide.pagination?.pageSize ?? 10;
+			const pageSize =
+				loadApiGuidesFromDir(guidesDir).guides[DIR]!.pagination?.pageSize ?? 10;
 			const pageIds: string[][] = [];
 			for (let p = 0; p < result.pages; p++) {
 				const slice = result.items.slice(
@@ -276,7 +278,7 @@ describe("Stripe live integration (authenticated)", () => {
 			}
 			// The secret never surfaces on any channel.
 			for (const url of result.urls) {
-				for (const v of auth.secretValues) expect(url).not.toContain(v);
+				for (const v of secrets) expect(url).not.toContain(v);
 			}
 		}),
 		60_000,
@@ -292,12 +294,9 @@ describe("Stripe live integration (authenticated)", () => {
 	for (const op of stripeForLoop[DIR]!.operations.filter(isUnkeyedPaginateOp)) {
 		itWhen(
 			`${op.name} (${op.path}) returns the Stripe list envelope`,
-			withTempDirs(DIR)(async ({ guidesDir }) => {
-				const { paginate } = await import("pi-lean-host/core/helpers.js");
-				const guide = await loadGuide(guidesDir);
-				const liveOp = guide.operations.find((o) => o.name === op.name)!;
-				const auth = await authFor(guide);
-				const result = await paginate(guide.apiHost, liveOp, {}, guide, auth);
+			withTempGuideDir(DIR)(async ({ guidesDir }) => {
+				const result = (await fetchOp(guidesDir, op.name)) as PaginateResult;
+				const secrets = await secretValues(guidesDir);
 				expect(result.pages).toBe(1);
 				expect(result.ceilingHit).toBe(false);
 				expect(Array.isArray(result.items)).toBe(true);
@@ -307,7 +306,7 @@ describe("Stripe live integration (authenticated)", () => {
 				}
 				// The secret never surfaces on the fetched URL(s).
 				for (const url of result.urls) {
-					for (const v of auth.secretValues) {
+					for (const v of secrets) {
 						expect(url).not.toContain(v);
 					}
 				}
@@ -318,12 +317,11 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listPaymentMethods drives its required `type` param (default card)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const { paginate } = await import("pi-lean-host/core/helpers.js");
-			const guide = await loadGuide(guidesDir);
-			const op = guide.operations.find((o) => o.name === "listPaymentMethods")!;
-			const auth = await authFor(guide);
-			const result = await paginate(guide.apiHost, op, {}, guide, auth);
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const result = (await fetchOp(
+				guidesDir,
+				"listPaymentMethods",
+			)) as PaginateResult;
 			expect(result.pages).toBe(1);
 			expect(Array.isArray(result.items)).toBe(true);
 			// Every item is a card (the seeded default type), value-agnostically.
@@ -336,12 +334,11 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listReportTypes pages with the op-level override (no limit param sent)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const { paginate } = await import("pi-lean-host/core/helpers.js");
-			const guide = await loadGuide(guidesDir);
-			const op = guide.operations.find((o) => o.name === "listReportTypes")!;
-			const auth = await authFor(guide);
-			const result = await paginate(guide.apiHost, op, {}, guide, auth);
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const result = (await fetchOp(
+				guidesDir,
+				"listReportTypes",
+			)) as PaginateResult;
 			// A 200 here is the proof: with the guide-level `limit` seed this
 			// endpoint 400s ("Received unknown parameter: limit").
 			expect(result.pages).toBe(1);
@@ -354,27 +351,18 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"getBalance + getTaxSettings retrieves return their singleton objects",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const { restGet } = await import("pi-lean-host/core/helpers.js");
-			const guide = await loadGuide(guidesDir);
-			const auth = await authFor(guide);
-			const balanceRes = await restGet(
-				guide.apiHost,
-				guide.operations.find((o) => o.name === "getBalance")!,
-				{},
-				guide,
-				auth,
-			);
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const balanceRes = (await fetchOp(
+				guidesDir,
+				"getBalance",
+			)) as RestGetResult;
 			const balance = balanceRes.data as Record<string, unknown>;
 			expect(balance["object"]).toBe("balance");
 			expect(Array.isArray(balance["available"])).toBe(true);
-			const taxRes = await restGet(
-				guide.apiHost,
-				guide.operations.find((o) => o.name === "getTaxSettings")!,
-				{},
-				guide,
-				auth,
-			);
+			const taxRes = (await fetchOp(
+				guidesDir,
+				"getTaxSettings",
+			)) as RestGetResult;
 			expect((taxRes.data as Record<string, unknown>)["object"]).toBe(
 				"tax.settings",
 			);
@@ -387,28 +375,21 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listSubscriptionItems walks items of the first subscription",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
-			const { paginate } = await import("pi-lean-host/core/helpers.js");
-			const guide = await loadGuide(guidesDir);
-			const auth = await authFor(guide);
-			const parent = guide.operations.find(
-				(o) => o.name === "listSubscriptions",
-			)!;
-			const walk = await paginate(guide.apiHost, parent, {}, guide, auth);
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
+			const walk = (await fetchOp(
+				guidesDir,
+				"listSubscriptions",
+			)) as PaginateResult;
 			const subId = (walk.items[0] as Record<string, unknown> | undefined)?.[
 				"id"
 			] as string | undefined;
-			if (!subId) return ctx.skip();
-			const op = guide.operations.find(
-				(o) => o.name === "listSubscriptionItems",
-			)!;
-			const result = await paginate(
-				guide.apiHost,
-				op,
-				{ subscription: subId },
-				guide,
-				auth,
-			);
+			if (!subId) {
+				ctx?.skip();
+				return;
+			}
+			const result = (await fetchOp(guidesDir, "listSubscriptionItems", {
+				subscription: subId,
+			})) as PaginateResult;
 			expect(result.pages).toBeGreaterThanOrEqual(1);
 			expect(Array.isArray(result.items)).toBe(true);
 		}),
@@ -417,26 +398,18 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listInvoiceLineItems walks lines of the first invoice",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
-			const { paginate } = await import("pi-lean-host/core/helpers.js");
-			const guide = await loadGuide(guidesDir);
-			const auth = await authFor(guide);
-			const parent = guide.operations.find((o) => o.name === "listInvoices")!;
-			const walk = await paginate(guide.apiHost, parent, {}, guide, auth);
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
+			const walk = (await fetchOp(guidesDir, "listInvoices")) as PaginateResult;
 			const invoiceId = (
 				walk.items[0] as Record<string, unknown> | undefined
 			)?.["id"] as string | undefined;
-			if (!invoiceId) return ctx.skip();
-			const op = guide.operations.find(
-				(o) => o.name === "listInvoiceLineItems",
-			)!;
-			const result = await paginate(
-				guide.apiHost,
-				op,
-				{ invoice: invoiceId },
-				guide,
-				auth,
-			);
+			if (!invoiceId) {
+				ctx?.skip();
+				return;
+			}
+			const result = (await fetchOp(guidesDir, "listInvoiceLineItems", {
+				invoice: invoiceId,
+			})) as PaginateResult;
 			expect(result.pages).toBeGreaterThanOrEqual(1);
 			expect(Array.isArray(result.items)).toBe(true);
 		}),
@@ -445,26 +418,23 @@ describe("Stripe live integration (authenticated)", () => {
 
 	itWhen(
 		"listCustomerBalanceTransactions walks the first customer's ledger",
-		withTempDirs(DIR)(async ({ guidesDir }, ctx) => {
-			const { paginate } = await import("pi-lean-host/core/helpers.js");
-			const guide = await loadGuide(guidesDir);
-			const auth = await authFor(guide);
-			const parent = guide.operations.find((o) => o.name === "listCustomers")!;
-			const walk = await paginate(guide.apiHost, parent, {}, guide, auth);
+		withTempGuideDir(DIR)(async ({ guidesDir }, ctx) => {
+			const walk = (await fetchOp(
+				guidesDir,
+				"listCustomers",
+			)) as PaginateResult;
 			const customerId = (
 				walk.items[0] as Record<string, unknown> | undefined
 			)?.["id"] as string | undefined;
-			if (!customerId) return ctx.skip();
-			const op = guide.operations.find(
-				(o) => o.name === "listCustomerBalanceTransactions",
-			)!;
-			const result = await paginate(
-				guide.apiHost,
-				op,
+			if (!customerId) {
+				ctx?.skip();
+				return;
+			}
+			const result = (await fetchOp(
+				guidesDir,
+				"listCustomerBalanceTransactions",
 				{ customer: customerId },
-				guide,
-				auth,
-			);
+			)) as PaginateResult;
 			expect(result.pages).toBeGreaterThanOrEqual(1);
 			expect(Array.isArray(result.items)).toBe(true);
 		}),

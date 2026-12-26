@@ -25,7 +25,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "etherscan.io";
@@ -117,6 +117,7 @@ describe("Etherscan recipe", () => {
 		const guide = result.guide;
 		expect(guide.apiHost).toBe("https://api.etherscan.io/v2/api");
 		expect(guide.auth.kind).toBe("static-key");
+		if (guide.auth.kind !== "static-key") return;
 		expect(guide.auth.secretQueryRefs).toEqual({
 			apikey: { secret: "api_key" },
 		});
@@ -189,7 +190,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getBalance fetches with the key injected below the params and the URL redacted",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const key = await rawKey(guidesDir);
 			const result = await runRestGet(guidesDir, "getBalance", {
@@ -209,7 +210,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getBalanceMulti fetches several balances in one call",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getBalanceMulti", {
 				address: `${TEST_ADDRESS},0x0000000000000000000000000000000000000000`,
@@ -225,7 +226,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getMinedBlocks paginates blocks validated by a miner",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runPaginate(guidesDir, "getMinedBlocks", {
 				address: MINER,
@@ -244,7 +245,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getBlockNumber fetches the latest block (proxy hex result)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getBlockNumber", {});
 			const data = result.data as { result?: string };
@@ -255,7 +256,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getBlockByNumber fetches a block by tag",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getBlockByNumber", {
 				tag: "latest",
@@ -271,7 +272,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getBlockNumberByTimestamp resolves a historical block",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getBlockNumberByTimestamp", {
 				timestamp: "1600000000",
@@ -286,7 +287,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getGasOracle fetches live gas prices",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getGasOracle", {});
 			const data = result.data as {
@@ -301,7 +302,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getGasPrice fetches the current gas price (proxy)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getGasPrice", {});
 			const data = result.data as { result?: string };
@@ -312,7 +313,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getEthSupply and getEthPrice fetch network stats",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const supply = await runRestGet(guidesDir, "getEthSupply", {});
 			const s = supply.data as { status: string; result: string };
@@ -329,7 +330,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getNodeCount fetches the discoverable node count",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getNodeCount", {});
 			const data = result.data as {
@@ -344,7 +345,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getTokenSupply and getTokenBalance read ERC-20 data",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const supply = await runRestGet(guidesDir, "getTokenSupply", {
 				contractaddress: USDC,
@@ -366,7 +367,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getAbi and getSourceCode read a verified contract",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const abi = await runRestGet(guidesDir, "getAbi", {
 				address: USDC,
@@ -390,7 +391,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getTransactionByHash, getTransactionReceipt and getTxStatus read a tx",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const tx = await runRestGet(guidesDir, "getTransactionByHash", {
 				txhash: TEST_TX,
@@ -416,7 +417,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getCall executes a view call (USDC balanceOf)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getCall", {
 				to: USDC,
@@ -431,7 +432,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getCode reads deployed bytecode",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getCode", {
 				address: USDC,
@@ -445,7 +446,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getTransactionCount read an address nonce",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getTransactionCount", {
 				address: TEST_ADDRESS,
@@ -462,7 +463,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getLogs fetches event logs for a block range",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runPaginate(guidesDir, "getLogs", {
 				address: LOG_ADDRESS,
@@ -483,7 +484,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getApiUsage reports credits (chain-agnostic op)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runRestGet(guidesDir, "getApiUsage", {});
 			const data = result.data as {
@@ -501,7 +502,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getTransactions paginates a page of txs with the key injected",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runPaginate(guidesDir, "getTransactions", {
 				address: TEST_ADDRESS,
@@ -521,7 +522,7 @@ describe("Etherscan recipe", () => {
 
 	itWhen(
 		"getTokenTransfers paginates ERC-20 transfers with the key injected",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await throttleLive();
 			const result = await runPaginate(guidesDir, "getTokenTransfers", {
 				address: TEST_ADDRESS,

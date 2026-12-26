@@ -13,16 +13,16 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "ncbi.nlm.nih.gov"; // routing domain (the dir is eutils.ncbi.nlm.nih.gov)
 
 // The routing domain is `ncbi.nlm.nih.gov` (guide.domains[0]) — api-fetch and
 // the harness route by that, not by the dir name (`eutils.ncbi.nlm.nih.gov`).
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // A real, permanent PMID (records are never deleted from PubMed).
 const PMID = 42580705;
@@ -37,7 +37,7 @@ const CITATION = "proc natl acad sci u s a|1991|88|3248|mann bj|Art1|";
 describe("PubMed E-utilities live integration smoke", () => {
 	itWhen(
 		"parses and loads the eutils recipe from a temp user dir",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -49,7 +49,9 @@ describe("PubMed E-utilities live integration smoke", () => {
 			expect(guide.apiHost).toBe(
 				"https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
 			);
-			expect(guide.auth.kind).toBe("static-key");
+			if (guide.auth.kind !== "static-key") {
+				throw new Error("expected static-key auth");
+			}
 			expect(guide.auth.secretQueryRefs).toEqual({
 				api_key: { secret: "api_key", optional: true },
 			});
@@ -59,7 +61,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 
 	itWhen(
 		"esearch with a unique-DOI term boxes a single <Id> into a one-element array (A1, third API)",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "esearch", {
 				term: UNIQUE_DOI_TERM,
 			})) as { items: unknown[]; serverTotal?: number };
@@ -74,7 +76,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 
 	itWhen(
 		"esearch returns a page of PMIDs with the total hit count surfaced",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "esearch", {
 				term: "CRISPR",
 			})) as { items: unknown[]; serverTotal?: number };
@@ -92,7 +94,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 
 	itWhen(
 		"esummary returns a DocSum for a known PMID",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "esummary", {
 				id: PMID,
 			})) as { data: { eSummaryResult?: { DocSum?: { Id?: unknown } } } };
@@ -105,7 +107,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 
 	itWhen(
 		"efetch returns a full PubmedArticle for a known PMID",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "efetch", {
 				id: PMID,
 				rettype: "abstract",
@@ -131,7 +133,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 
 	itWhen(
 		"elink returns a LinkSet with neighbor links for a known PMID",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "elink", {
 				id: PMID,
 			})) as {
@@ -155,7 +157,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 
 	itWhen(
 		"espell returns a spelling correction for a misspelled term",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "espell", {
 				term: "Cambrige",
 			})) as {
@@ -169,7 +171,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 
 	itWhen(
 		"einfo returns database metadata for pubmed",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "einfo", {
 				db: "pubmed",
 			})) as {
@@ -184,7 +186,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 
 	itWhen(
 		"ecitmatch returns raw text lines with matched PMIDs (format: text)",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "ecitmatch", {
 				bdata: CITATION,
 			})) as { data: string };
@@ -198,7 +200,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 
 	itWhen(
 		"two-step usehistory flow: esearch-raw tokens feed esummary via WebEnv/query_key",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			// Step 1: single-shot esearch with usehistory=y returns WebEnv/QueryKey.
 			const search = (await fetchOp(guidesDir, "esearch-raw", {
 				term: UNIQUE_DOI_TERM,
@@ -240,7 +242,7 @@ describe("PubMed E-utilities live integration smoke", () => {
 describe("PubMed E-utilities error envelopes (errorPath)", () => {
 	itWhen(
 		"esearch with a bad db throws the 200-envelope error (error page misses itemsPath)",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			// The error body (<eSearchResult><ERROR>…</ERROR>) has no IdList, so
 			// without errorPath the paginated walk would exit silently with
 			// items: [] — the exact silent-success failure errorPath exists to kill.
@@ -253,7 +255,7 @@ describe("PubMed E-utilities error envelopes (errorPath)", () => {
 
 	itWhen(
 		"esearch-raw throws the root <ERROR> text on a bad db",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "esearch-raw", { db: "bogus", term: "test" }),
 			).rejects.toThrow(/Invalid db name specified: bogus/);
@@ -263,7 +265,7 @@ describe("PubMed E-utilities error envelopes (errorPath)", () => {
 
 	itWhen(
 		"esummary throws the root <ERROR> text on a bad db",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "esummary", { db: "bogus", id: PMID }),
 			).rejects.toThrow(/Invalid db name specified: bogus/);
@@ -273,7 +275,7 @@ describe("PubMed E-utilities error envelopes (errorPath)", () => {
 
 	itWhen(
 		"efetch throws the root <ERROR> text on a bad db",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			// efetch's success root is PubmedArticleSet (not eFetchResult), so
 			// errorPath eFetchResult.ERROR never collides with a success body.
 			await expect(
@@ -285,7 +287,7 @@ describe("PubMed E-utilities error envelopes (errorPath)", () => {
 
 	itWhen(
 		"elink throws the root <ERROR> text on a bad dbfrom",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "elink", { dbfrom: "bogus", id: PMID }),
 			).rejects.toThrow(/Invalid db name specified: bogus/);
@@ -295,7 +297,7 @@ describe("PubMed E-utilities error envelopes (errorPath)", () => {
 
 	itWhen(
 		"einfo throws the root <ERROR> text on a bad db",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "einfo", { db: "bogus" }),
 			).rejects.toThrow(/Can not retrieve DbInfo/);
@@ -305,7 +307,7 @@ describe("PubMed E-utilities error envelopes (errorPath)", () => {
 
 	itWhen(
 		"espell stays success-shaped on a bad db (its <ERROR/> is always present — no errorPath)",
-		withTempDirs("pubmed-e-utilities")(async ({ guidesDir }) => {
+		withTempGuideDir("pubmed-e-utilities")(async ({ guidesDir }) => {
 			// espell carries an empty <ERROR/> on every call, success included;
 			// a misspelled db returns a normal body, not an error. The op must
 			// keep succeeding — this pins the deliberate no-errorPath decision.

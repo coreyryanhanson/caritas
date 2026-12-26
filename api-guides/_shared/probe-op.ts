@@ -10,18 +10,18 @@
  * the named operation, and runs it against the live endpoint — printing the
  * actual request URLs (incl. every pagination page) and the parsed result.
  * This is how an agent verifies a candidate op (via, itemsPath, pagination
- * style, params) before committing the YAML, and — for the DNB
- * (Deutsche Nationalbibliothek) guide —
- * directly inspects the per-page URLs to confirm or refute the strict-OAI
- * `resumptionToken` risk in that guide.
+ * style, params) before committing the YAML.
  *
  * Dev tooling, not shipped (api-guides/ is excluded from the npm tarball).
  *
  * Usage:
  *   npx tsx api-guides/_shared/probe-op.ts <domain> <operation> \
- *     [--params '{"owner":"octocat","per_page":30}'] [--gatherAll]
+ *     [--params '{"owner":"octocat","per_page":30}'] [--gatherAll] [--saveTo <path>]
  *
  * `--gatherAll` walks every page (paginate ops only); default is a single page.
+ * `--params` and `--saveTo` accept space or `=` form. `--saveTo` writes a
+ * download-class response body to the given path instead of context; required
+ * on `download: true` ops.
  */
 
 import { dirname, join } from "node:path";
@@ -31,6 +31,10 @@ import {
 	invalidateCache,
 	setUserGuidesDir,
 } from "pi-lean-host/core/guide-store.js";
+import type {
+	PaginateResult,
+	RestGetResult,
+} from "pi-lean-host/core/helpers.js";
 import { resolveOpForExecution } from "pi-lean-host/core/resolve-op.js";
 
 const _dirname = dirname(fileURLToPath(import.meta.url));
@@ -48,18 +52,38 @@ async function main(): Promise<void> {
 	if (!domain || !operation) {
 		console.log(
 			"usage: npx tsx api-guides/_shared/probe-op.ts <domain> <operation> " +
-				"[--params '{\"k\":v}'] [--gatherAll]",
+				"[--params '{\"k\":v}'] [--gatherAll] [--saveTo <path>]",
 		);
 		process.exit(1);
 	}
-	const gatherAll = args.includes("--gatherAll");
+	let gatherAll = false;
+	let saveTo: string | undefined;
 	let params: Record<string, unknown> = {};
-	const pi = args.indexOf("--params");
-	if (pi !== -1 && args[pi + 1]) {
+	for (let i = 2; i < args.length; i++) {
+		const arg = args[i]!;
+		if (arg === "--gatherAll") {
+			gatherAll = true;
+			continue;
+		}
+		const eq = arg.indexOf("=");
+		const flag = eq === -1 ? arg : arg.slice(0, eq);
+		if (flag !== "--saveTo" && flag !== "--params") {
+			console.log(`unknown argument: ${arg}`);
+			process.exit(1);
+		}
+		const value = eq === -1 ? args[++i] : arg.slice(eq + 1);
+		if (!value || value.startsWith("-")) {
+			console.log(`${flag} requires a value`);
+			process.exit(1);
+		}
+		if (flag === "--saveTo") {
+			saveTo = value;
+			continue;
+		}
 		try {
-			params = JSON.parse(args[pi + 1]!);
+			params = JSON.parse(value);
 		} catch {
-			console.log(`--params must be valid JSON: ${args[pi + 1]}`);
+			console.log(`--params must be valid JSON: ${value}`);
 			process.exit(1);
 		}
 	}
@@ -67,27 +91,40 @@ async function main(): Promise<void> {
 	setUserGuidesDir(REPO_API_GUIDES);
 	invalidateCache();
 
-	const hit = findGuidesByDomain(domain)[0];
-	if (!hit) {
+	const matches = findGuidesByDomain(domain);
+	if (matches.length === 0) {
 		console.log(`no guide for '${domain}' under ${REPO_API_GUIDES}`);
 		process.exit(1);
 	}
-	const guide = hit.guide;
-	const op = guide.operations.find((o) => o.name === operation);
-	if (!op) {
+	// Resolve like the real api-fetch tool: the op by name across all guides
+	// claiming `domain` (multi-recipe safe — e.g. three guides claim
+	// archive.org).
+	const hit = matches.find(({ guide }) =>
+		guide.operations.some((o) => o.name === operation),
+	);
+	if (!hit) {
 		console.log(
-			`no operation '${operation}' in '${domain}' (have: ${guide.operations
-				.map((o) => o.name)
+			`no operation '${operation}' in '${domain}' (have: ${matches
+				.flatMap(({ guide }) => guide.operations.map((o) => o.name))
 				.join(", ")})`,
 		);
 		process.exit(1);
 	}
+	const guide = hit.guide;
+	const op = guide.operations.find((o) => o.name === operation)!;
 
 	console.log(`🔬 ${domain} › ${operation} · ${guide.apiHost}${op.path}`);
+	// The executor's destination error carries its fix as a separate field;
+	// surface the remedy here where the --saveTo flag is discoverable.
+	if (op.download === true && saveTo === undefined) {
+		console.log(`--saveTo <path> is required for download op '${operation}'`);
+		process.exit(1);
+	}
 	try {
 		const outcome = await resolveOpForExecution(guide, op, hit.dirName, {
 			userParams: params,
 			gatherAll,
+			saveTo,
 		});
 		if (!outcome.ok) {
 			const reason =
@@ -100,8 +137,8 @@ async function main(): Promise<void> {
 			process.exit(1);
 		}
 		if (outcome.authFooter) console.log(`  auth: ${outcome.authFooter}`);
-		if ("urls" in outcome.result) {
-			const r = outcome.result;
+		if (outcome.via === "paginate") {
+			const r = outcome.result as PaginateResult;
 			const lines = [
 				`  via: paginate · ${r.pages} page(s) · ${r.totalFetched} item(s)${r.ceilingHit ? " · CEILING" : ""}${r.serverTotal === undefined ? "" : ` · serverTotal: ${r.serverTotal}`}`,
 			];
@@ -109,12 +146,20 @@ async function main(): Promise<void> {
 			lines.push(`  items: ${trunc(JSON.stringify(r.items), 2000)}`);
 			console.log(lines.join("\n"));
 		} else {
-			const r = outcome.result;
+			const r = outcome.result as RestGetResult;
 			console.log(`  via: ${outcome.via}`);
 			console.log(`  url: ${r.url}`);
+			if (r.finalUrl) console.log(`  finalUrl: ${r.finalUrl}`);
 			if (r.transformWarning)
 				console.log(`  ⚠ transform: ${r.transformWarning}`);
-			console.log(`  data: ${trunc(JSON.stringify(r.data, null, 2), 2000)}`);
+			if (r.downloadWarning) console.log(`  ⚠ download: ${r.downloadWarning}`);
+			if (r.file) {
+				console.log(
+					`  📥 wrote ${r.file.bytes} bytes → ${r.file.path} (${r.file.contentType})`,
+				);
+			} else {
+				console.log(`  data: ${trunc(JSON.stringify(r.data, null, 2), 2000)}`);
+			}
 		}
 	} catch (err) {
 		console.log(

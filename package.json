@@ -6,7 +6,7 @@
 	"type": "module",
 	"scripts": {
 		"test": "vitest run",
-		"test:ci": "vitest run --exclude='**/endpoint-coverage.test.ts'",
+		"test:ci": "vitest run",
 		"test:integration": "bash scripts/test-integration.sh",
 		"lint": "biome ci",
 		"prepare": "husky"
@@ -19,7 +19,7 @@
 		"@types/node": "^25.9.1",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.3.0",
-		"pi-lean-host": "0.5.0",
+		"pi-lean-host": "0.9.0",
 		"tsx": "^4.19.2",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.8"

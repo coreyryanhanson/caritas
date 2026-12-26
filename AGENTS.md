@@ -8,8 +8,8 @@ guide is a versioned YAML recipe consumed by the `pi-lean-host` framework.
 
 - `npm test` — `vitest run`, the full suite (parse + mocked-transport + the
   `it.skip`-gated live tests, which skip without `HOST_INTEGRATION=1`).
-- `npm run test:ci` — same but excludes `**/endpoint-coverage.test.ts`
-  (the live-only files). Use this for a fast, deterministic, no-network run.
+- `npm run test:ci` — same as `npm test` (CI tier): live tests skip without
+  `HOST_INTEGRATION=1`, so it is fast, deterministic, and no-network.
 - Run one file: `npx vitest run api-guides/boletin-oficial-del-estado/helper.test.ts`
 - Run a single test by name: `npx vitest run -t "parses cleanly"`
 - Live (nightly) tier: `npm run test:integration` — runs `scripts/test-integration.sh`
@@ -22,7 +22,7 @@ guide is a versioned YAML recipe consumed by the `pi-lean-host` framework.
   Red is a **drift signal**, not a gate. Prefer reading the latest
   `integration-results/*.log` over re-running.
 - Probe one op against the live endpoint without writing a test:
-  `npx tsx api-guides/_shared/probe-op.ts <domain> <operation> [--params '{"k":"v"}'] [--gatherAll]`
+  `npx tsx api-guides/_shared/probe-op.ts <domain> <operation> [--params '{"k":"v"}'] [--gatherAll] [--saveTo <path>]`
 
 - `npm run lint` — `biome ci` (lint + format report, exits non-zero on
   findings; no auto-fix). CI gates on this.
@@ -46,25 +46,16 @@ visible event here, not a silent break).
 
 ## Test tiers and the live gate
 
-Two-tier test design. CI (`.github/workflows/ci.yml`) runs two jobs:
-`lint` (`biome ci`) and `test` (`npm run test:ci`); both `npm ci`, Node 24,
-no network, `cancel-in-progress` on the same ref. The two test tiers:
+CI (`.github/workflows/ci.yml`) runs two jobs: `lint` (`biome ci`) and `test`
+(`npm run test:ci`); both `npm ci`, Node 24, no network. All `*.test.ts` are
+auto-discovered by `vitest.config.ts`; the two tiers differ only by whether
+`HOST_INTEGRATION=1` is set, and `itWhen` skips live tests in bare CI — **do
+not add extra skip/filter logic in CI**. The per-PR tier runs always-on
+parse/structure/helper tests; the nightly tier runs `endpoint-coverage.test.ts`
+against live endpoints.
 
-- **Per-PR** (fast, gated, no network): `__tests__/all-guides-parse.test.ts`
-  parses every recipe via `parseApiGuide`, plus the mocked-transport
-  `helper.test.ts` / `transform.test.ts` files.
-- **Nightly** (slow, non-gating, live): all `endpoint-coverage.test.ts` under
-  `HOST_INTEGRATION=1`.
-
-The gate lives in `api-guides/_shared/test-harness.ts`: `itWhen` =
-`(HOST_INTEGRATION ? it : it.skip)` and `withTempDirs(...)` is a no-op without
-the env var. **Do not add extra skip/filter logic in CI** — the harness
-already skips live tests in bare CI. The two tiers differ only in whether
-`HOST_INTEGRATION=1` is set.
-
-Tests are auto-discovered: `vitest.config.ts` includes
-`api-guides/**/*.test.ts` and `__tests__/**/*.test.ts`. No central
-registration — drop a co-located `*.test.ts` and it runs.
+Test-harness contract, per-file rules, and authoring details are canonical in
+[`api-guides/CONTRIBUTING.md`](./api-guides/CONTRIBUTING.md).
 
 ## Layout
 
@@ -74,19 +65,19 @@ api-guides/<slug(shortName)>/
 ├── helper.ts                      ← optional; param or response transform
 ├── helper.test.ts / transform.test.ts  ← present iff helper.ts exists
 ├── endpoint-coverage.test.ts      ← live coverage; HOST_INTEGRATION=1-gated
-├── endpoint-coverage-plan.md      ← frozen audit deliverable (read-only)
+├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
 └── spec/                          ← optional cached docs (local dev only)
 api-guides/_shared/                ← peer test plumbing, NOT framework code
 api-guides/CONTRIBUTING.md         ← authoring guide — read before adding a guide
 api-guides/WAF-NOTES.md            ← per-domain WAF/CAPTCHA tracker
-__tests__/all-guides-parse.test.ts ← per-PR parse gate over every recipe
+__tests__/all-guides-parse.test.ts ← per-PR parse + loader gate over every recipe
+__tests__/download-destination.test.ts ← bare-CI download refusal pin
 ```
 
 `api-guides/_shared/` is **peer test plumbing, not framework code**. Framework
-code never imports it; guides reach it via the relative path
-`../_shared/test-harness.js`. Reuse `withTempDirs`, `createFetchOp`, `createResolveOpFn`, `itWhen`
-from there. Keep per-file: any `fetchOp` wrapper that adds pacing / 503-retry,
-and the per-op assertions (these encode domain shape).
+code never imports it; guides reach it via `../_shared/test-harness.js`. Its
+helpers and the keep-per-file rules are documented in
+[`api-guides/CONTRIBUTING.md`](./api-guides/CONTRIBUTING.md#test-harness-shared-plumbing-per-file-assertions).
 
 ## Authoring a guide (read CONTRIBUTING.md first)
 
@@ -94,6 +85,8 @@ and the per-op assertions (these encode domain shape).
 - **Keyed (`auth.kind: static-key`) templates:** `github` (optional
   header), `coingecko` (required header), `etherscan` (required
   `?key=` query).
+- **Oauth2 (`auth.kind: oauth2`) template:** `google-drive`
+  (`authorization_code` grant with refresh tokens).
 - **Folder identity (0.4.0):** each guide lives in `api-guides/<slug(shortName)>/`
   — the folder name must equal `slug(shortName)` (lowercase, non-alphanumeric
   runs replaced by `-`). A divergent folder routes the guide to malformed and
@@ -117,10 +110,15 @@ and the per-op assertions (these encode domain shape).
   provisioned in `~/.pi/agent/pi-lean-host/secrets/<domain>.json` via
   `/api secrets` and injected at fetch time. The parser enforces every auth
   rule with a `fix:` hint — a bad guide fails at **parse time**, not fetch
-  time. `auth.kind: oauth2` is rejected ("not yet implemented").
-- **Recipe fields that matter:** `apiHost`, `auth.kind` ∈ {none, static-key},
+  time.
+- **Recipe fields that matter:** `apiHost`,
+  `auth.kind` ∈ {none, static-key, oauth2},
   op `via` ∈ {restGet, paginate}, op `path` must start with `/`. These are
   asserted by `all-guides-parse.test.ts`.
+- **Download ops:** `download: true` on a `restGet` op declares a byte
+  endpoint; the caller then passes `saveTo: <path>` per call (executor
+  vocabulary, never a param) and gets file metadata instead of data. See
+  CONTRIBUTING.md's download section.
 
 ## Drafting an endpoint-coverage plan
 

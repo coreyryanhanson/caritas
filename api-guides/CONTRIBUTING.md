@@ -29,7 +29,7 @@ save folder from `shortName` itself, so hand-written guides must match.
 api-guides/<slug(shortName)>/
 ├── guide.md                       ← the recipe YAML
 ├── helper.ts                      ← optional; present when a guide needs a transform
-├── endpoint-coverage-plan.md      ← frozen audit deliverable (read-only)
+├── endpoint-coverage-plan.md      ← endpoint inventory + live-verification notes
 ├── endpoint-coverage.test.ts      ← live coverage; HOST_INTEGRATION=1-gated
 ├── helper.test.ts                 ← only present when helper.ts exists
 └── spec/                          ← optional cached docs reference (gitignored
@@ -38,17 +38,20 @@ api-guides/<slug(shortName)>/
 
 **Test wiring:** `vitest.config.ts` includes `["api-guides/**/*.test.ts", "__tests__/**/*.test.ts"]`,
 so every co-located `*.test.ts` is picked up automatically — no central
-registration. `npm run test:ci` runs them; bare CI skips the live ones
-(they're `it.skip` unless `HOST_INTEGRATION=1`).
+registration. `npm run test:ci` (same as `npm test`) runs every file; live
+`itWhen` tests are `it.skip` unless `HOST_INTEGRATION=1`, so bare CI runs the
+always-on parse/structure/helper tests without network.
 
-## Two test files, two jobs
+## Test files, by job
 
-- **`endpoint-coverage.test.ts`** — parses the recipe, executes **every**
-  defined operation against the live endpoint, asserts each response has
+- **`endpoint-coverage.test.ts`** — parses the recipe and pins always-on
+  recipe contracts (domains, auth shape, op set), then executes **every**
+  defined operation against the live endpoint, asserting each response has
   the expected shape (HTTP 200 + non-empty body / expected `itemsPath`).
-  Gated by `HOST_INTEGRATION=1` → `it.skip` in bare CI. **This is the
-  file every guide touches.** One assertion per operation (existing +
-  new — not just the new ones).
+  Live calls are gated by `HOST_INTEGRATION=1` → `it.skip` in bare CI. **This
+  is the file every guide touches.** Every operation is covered by at least
+  one live assertion (existing + new — not just the new ones); grouping or
+  pairing ops is fine when one supplies another's fixture.
 - **`helper.test.ts`** — bare-CI transform checks (run every commit)
   **plus** `HOST_INTEGRATION=1`-gated live compose tests. Present whenever
   `helper.ts` exists; absent otherwise.
@@ -112,39 +115,72 @@ value ever appears in
 `result.url`, `details.params`, the 401 body, or `details.headers` (names +
 redaction on every surfaced channel).
 
+## Declaring a download op
+
+An endpoint that returns a byte stream (a file, not JSON data) is declared
+with `download: true` on a `restGet` op — never the legacy
+`accept: text` + `parse: { format: text }` idiom, which mangles binary.
+
+- `download: true` is legal only on a `restGet` op. The op skips `parse` /
+  `transform` / `errorPath` by declaration; declaring any of them, or a
+  `pagination` block / `gatherAllMax`, alongside `download` is a parse error.
+- The **caller** chooses the destination: `saveTo: <path>` per call is
+  required (there is no default location — a download without it is refused
+  before dispatch). `saveTo` is executor vocabulary; it never appears in
+  `params`.
+- Leave `accept` unset unless the endpoint requires a specific media type;
+  the parser substitutes `*/*` for a download op with no authored `accept`.
+- The **parent directory of `saveTo` must already exist** — a missing parent
+  is refused before dispatch (a `HelperError` naming the path), so create
+  `./out/` before asking for `saveTo: ./out/x.zip`.
+- A successful download **replaces** an existing destination atomically
+  (write to a unique `.part` temp file, then rename) — last writer wins;
+  there is no collision suffix or merge.
+
+Test it through the harness's `opts` seam:
+`createResolveOpFn(domain)(guidesDir, opName, params, { saveTo: dest })`.
+Live-tier assertions check the returned `file` metadata (`path`, `bytes`,
+`contentType`) and ideally verify the bytes against a provider integrity
+field such as a checksum — see `internet-archive/endpoint-coverage.test.ts`.
+Use `expectDownloadedFile` / `expectDownloadHttpError` from the harness for
+the shared metadata/integrity and HTTP-error checks; keep fixture discovery
+and provider-specific assertions per guide. A bare-CI pin for the destination
+refusal lives in `__tests__/download-destination.test.ts`.
+
 ## Test harness: shared plumbing, per-file assertions
 
 The `boletin-oficial-del-estado` recipe-setup pattern is reusable verbatim. Import the
 temp-dir plumbing from
 [`_shared/test-harness.ts`](./_shared/test-harness.ts):
 
-- **`withTempDirs(dirName, fn)`** — copies a guide folder (by `slug(shortName)` dir name) into a temp dir
-  and runs the real `apiFetch` pipeline against it. Byte-for-byte
-  identical across every guide; never touches any API.
-- **`createFetchOp(domain)`** — the generic `fetchOp` bootstrap: load the
-  recipe, dispatch on `op.via` (`paginate` → `paginate`, else `restGet`).
+- **`withTempGuideDir(...domains)(fn)`** — copies the named guide folders (by `slug(shortName)` dir name) into a temp dir and runs the body against it. Runs in both tiers; `itWhen` skips live tests before the wrapper runs.
+- **`withTempFile(prefix, fileName, fn)`** — a throwaway directory plus a destination path inside it for a download op's `saveTo` (the file itself is not created — the executor writes it). For use inside a `withTempGuideDir` body.
+- **`createResolveOpFn(domain)`** — the resolve-op pipeline: every guide's
+  live ops ride this, including auth resolution, download ops' `saveTo`, and
+  paginate `gatherAll`.
+- **`createResolveOpOutcomeFn(domain)`** — the same canonical pipeline
+  returning the full `ResolveOpResult`; use it when a test needs `authOpts`
+  or the raw outcome envelope.
 - **`itWhen`** — the `HOST_INTEGRATION ? it : it.skip` gate.
 
 `_shared/test-harness.ts` is **peer test plumbing, not framework code**.
 It is not under `core/`, the framework never imports it, and a guide
-reaches it via a relative path (`../_shared/test-harness.js`). This is
-the line the audit drew — **don't couple recipes to base code** — and
-sharing temp-dir plumbing between sibling test files is not base-code
-coupling.
+reaches it via a relative path (`../_shared/test-harness.js`). Sharing
+temp-dir plumbing between sibling test files is not base-code coupling.
 
 **Keep per-file, do not share:**
 
 - A per-file `fetchOp` **wrapper** when a domain needs pacing, 503-retry,
   or similar (e.g. `openlibrary.org` 400ms pacing,
   `musicbrainz.org`/`api.gbif.org` 503-retry). Compose it around
-  `createFetchOp`. The wrapper encodes domain-specific shape and cannot
-  be shared. Auth resolution is shared, not per-file: keyed guides run
-  live ops through `createResolveOpFn`.
+  `createResolveOpFn`. The wrapper encodes domain-specific shape and cannot
+  be shared.
 - The per-op assertions. These encode domain-specific response shape
   (`restGet` vs `paginate`, `itemsPath`, rate limits) and cannot be
   shared.
 
-A new guide imports `withTempDirs`, `createFetchOp`, and `itWhen` from
+A new guide imports `withTempGuideDir` (plus `withTempFile` for download ops),
+`createResolveOpFn` (or `createResolveOpOutcomeFn`), and `itWhen` from
 `../_shared/test-harness.js`, then swaps the domain + per-op assertions.
 See `boletin-oficial-del-estado/endpoint-coverage.test.ts` for the reference shape.
 

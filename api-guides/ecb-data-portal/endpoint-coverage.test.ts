@@ -14,17 +14,17 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "ecb-data-portal";
 const DOMAIN = "ecb.europa.eu";
 
-// Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper —
+// Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper —
 // ECB needs no pacing/retry/auth overlay, and each test issues 1 request).
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // A stable, bounded EXR (exchange-rate) query: two currencies against EUR,
 // one month window — small, fast, and returns >1 series so `Series` is an array.
@@ -44,7 +44,7 @@ interface Series {
 describe("ECB Data Portal live integration smoke", () => {
 	itWhen(
 		"parses and loads the ECB recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -61,7 +61,7 @@ describe("ECB Data Portal live integration smoke", () => {
 
 	itWhen(
 		"getData resolves the prefix-free itemsPath on live prefix-everywhere SDMX-ML (A2 hard proof)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getData", EXR_MULTI)) as {
 				data: {
 					GenericData?: {
@@ -87,7 +87,7 @@ describe("ECB Data Portal live integration smoke", () => {
 
 	itWhen(
 		"getData returns a single series as an object (restGet, no A1 boxing)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getData", {
 				flowRef: "EXR",
 				key: "M.USD.EUR.SP00.A",
@@ -112,7 +112,7 @@ describe("ECB Data Portal live integration smoke", () => {
 
 	itWhen(
 		"getDataJson returns SDMX-JSON with dataSets[0].series keyed by index",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getDataJson", {
 				flowRef: "EXR",
 				key: "M.USD.EUR.SP00.A",
@@ -136,7 +136,7 @@ describe("ECB Data Portal live integration smoke", () => {
 
 	itWhen(
 		"getDataCsv returns raw CSV text (format: text passthrough)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getDataCsv", {
 				flowRef: "EXR",
 				key: "M.USD.EUR.SP00.A",
@@ -154,7 +154,7 @@ describe("ECB Data Portal live integration smoke", () => {
 
 	itWhen(
 		"listStructures lists dataflows prefix-free (discovery entry)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listStructures", {
 				resource: "dataflow",
 			})) as {
@@ -178,7 +178,7 @@ describe("ECB Data Portal live integration smoke", () => {
 
 	itWhen(
 		"getStructure resolves a specific artefact prefix-free (A2, structure shape)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getStructure", {
 				resource: "datastructure",
 				agencyID: "ECB",

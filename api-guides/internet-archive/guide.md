@@ -2,7 +2,7 @@
 kind: api
 schemaVersion: 1
 organization: archive.org
-description: Item metadata records and full-corpus Solr search on archive.org.
+description: Item metadata records, full-corpus Solr search, and file downloads from archive.org.
 domains:
   - archive.org
 shortName: Internet Archive
@@ -13,7 +13,7 @@ auth:
 responseShape:
   format: json
   charset: utf-8
-verified: "2026-07-18"
+verified: "2026-12-01"
 docs: https://archive.org/developers/metadata.html
 operations:
   - name: getItemMetadata
@@ -59,8 +59,18 @@ operations:
         default: json
       sort:
         description: Sort specification, e.g. `downloads desc`, `date asc`.
+
+  - name: downloadItemFile
+    via: restGet
+    path: /download/{identifier}/{fileName}
+    download: true
+    params:
+      identifier:
+        description: The item identifier (e.g. nasa).
+      fileName:
+        description: The file's name within the item, exactly as listed in the metadata `files[]` array (e.g. globe_west_540.jpg). Subdirectory names and spaces are accepted (URL-encoded automatically).
 ---
-# Internet Archive — Item Metadata API (G10: non-list single resource)
+# Internet Archive — Metadata, Search, and File Download API
 
 The Internet Archive metadata API exposes item metadata with **no auth**.
 
@@ -86,8 +96,7 @@ with an embedded `files[]` array — no envelope, no pagination, no list op:
 
 ## Additional operations
 
-The 3 operations below were added from the
-`endpoint-coverage-plan.md` audit. All are read-only, no auth.
+All additional operations are read-only, no auth.
 
 ### `getItemField` — read a single top-level metadata field
 
@@ -113,13 +122,41 @@ number; `start=(page-1)*rows`) and `rows` (page size, default 50).
 (comma-separated), and `sort` orders results (e.g. `downloads desc`). All
 take plain key=value form — no helper transform needed.
 
-## How G10 fires
+### `downloadItemFile` — download an item file to disk
 
-There is **no list op and no pagination at all** — a single resource fetch with
-an embedded `files[]` array. This stresses the assumption "an API guide op
-returns a paginated list": `restGet` without `paginate` is the correct shape.
-Scalar typing is **mixed** (`created` is an epoch **int**, other fields are
-strings) — `parseResponse` field coercion must not assume uniform typing.
+`GET /download/{identifier}/{fileName}` is the Internet Archive's documented
+**archival download URL** ([Items — Archival
+URLs](https://archive.org/developers/items.html#archival-urls)): a particular
+file "can always be downloaded from"
+`https://archive.org/download/<identifier>/<filename>`. Declared
+`download: true` — the op returns bytes, not data, and requires a `saveTo`
+destination; the body streams to disk (memory O(chunk), size bounded by
+disk, not RAM).
+
+Wire shape:
+
+- The archival URL **302-redirects to a rotating datanode**
+  (`ia*.us.archive.org` / `dn*.ca.archive.org`), often across domains. The
+  redirect chain is followed and intermediate bodies drained; the final hop
+  serves `200` with the real `Content-Type`, a `Content-Length`, a strong
+  ETag, and no `Content-Encoding`.
+- `fileName` is the exact `name` from the metadata `files[]` array —
+  subdirectory paths (`item.thumbs/frame_000001.jpg`) and spaces are
+  accepted; the URL is percent-encoded automatically.
+- A missing file follows the same redirect chain to a final `404` (nginx
+  HTML body) — surfaced as a normal HTTP error, no file is written.
+- Archive.org's automated-access policy asks bots to send a descriptive
+  `User-Agent` (the transport sends one) and to pace bulk downloads —
+  serial `downloadItemFile` calls, honor `429` + `Retry-After`.
+
+## Recipe shape
+
+Five operations across three shapes: a flat single-resource metadata fetch
+(`getItemMetadata`, plus field and file-slice partial reads), Solr-backed page
+pagination (`searchItems`), and a streaming byte download (`downloadItemFile`).
+`getItemMetadata` returns a flat object with an embedded `files[]` array — no
+envelope and no pagination. Scalar typing is **mixed** (`created` is an epoch
+**int**, other fields are strings).
 
 ## Terms
 

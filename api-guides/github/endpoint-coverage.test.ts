@@ -16,17 +16,21 @@
  */
 
 import { describe, expect } from "vitest";
-import { itWhen, withTempDirs } from "../_shared/test-harness.js";
+import {
+	createResolveOpFn,
+	itWhen,
+	withTempGuideDir,
+} from "../_shared/test-harness.js";
 
 const DIR = "github";
 const DOMAIN = "github.com";
 
 // ── Per-recipe fetch helper ──
-// This is a single optional-secret guide, so the live tests authenticate like
-// CoinGecko/Etherscan: the stored PAT is injected on every op (real api-fetch
-// behavior, and it keeps the suite off the 60/hr unauth quota).
+// Single optional-secret guide: the stored PAT resolves through the canonical
+// pipeline when provisioned, keeping the suite on the 5000/hr quota.
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const _fetch = createResolveOpFn(DOMAIN);
 
 async function fetchOp(
 	guidesDir: string,
@@ -34,58 +38,7 @@ async function fetchOp(
 	params: Record<string, unknown> = {},
 ) {
 	await delay(100);
-	const { guide } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === name)!;
-	return op.via === "paginate"
-		? authPaginate(guidesDir, name, params)
-		: authRestGet(guidesDir, name, params);
-}
-
-// -- Authenticated helpers (inject the stored PAT header; every op)
-
-/** Resolve the stored key-injected header auth for a live call against the guide. */
-async function authFor(guidesDir: string) {
-	const { resolveSecretHeaders } = await import("pi-lean-host/core/auth.js");
-	const { setUserGuidesDir, findGuidesByDomain } = await import(
-		"pi-lean-host/core/guide-store.js"
-	);
-	setUserGuidesDir(guidesDir);
-	const match = findGuidesByDomain(DOMAIN).find(({ guide }) =>
-		guide.operations.some((o) => o.name === "getAuthenticatedUser"),
-	)!;
-	const res = resolveSecretHeaders(match.guide.auth, DOMAIN);
-	expect(res.absentRequired).toEqual([]);
-	expect(res.absentOptional).toEqual([]);
-	expect(res.headers["Authorization"]).toBeTruthy();
-	expect(res.headers["Authorization"]!.startsWith("Bearer ")).toBe(true);
-	return {
-		guide: match.guide,
-		authHeaders: res.headers,
-		secretHeaderNames: new Set(["Authorization"]),
-		secretValues: Object.values(res.headers),
-	};
-}
-
-async function authRestGet(
-	guidesDir: string,
-	opName: string,
-	params: Record<string, unknown>,
-) {
-	const { restGet } = await import("pi-lean-host/core/helpers.js");
-	const { guide, ...auth } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === opName)!;
-	return restGet(guide.apiHost, op, params, guide, auth);
-}
-
-async function authPaginate(
-	guidesDir: string,
-	opName: string,
-	params: Record<string, unknown>,
-) {
-	const { paginate } = await import("pi-lean-host/core/helpers.js");
-	const { guide, ...auth } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === opName)!;
-	return paginate(guide.apiHost, op, params, guide, auth);
+	return _fetch(guidesDir, name, params);
 }
 
 // ── Stable live identifiers (canonical GitHub test fixtures) ──────────
@@ -120,7 +73,7 @@ function expectFlatNonEmpty(items: unknown[]): void {
 describe("GitHub live integration smoke", () => {
 	itWhen(
 		"parses and loads the recipe with all 57 ops + optional auth",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -131,9 +84,18 @@ describe("GitHub live integration smoke", () => {
 			const guide = loaded.guides["github"]!;
 			expect(guide.apiHost).toBe("https://api.github.com");
 			expect(guide.auth.kind).toBe("static-key");
+			if (guide.auth.kind !== "static-key") return;
 			expect(guide.auth.secretRefs).toEqual({
 				Authorization: { secret: "api_key", prefix: "Bearer ", optional: true },
 			});
+			const { resolveSecretHeaders } = await import(
+				"pi-lean-host/core/auth.js"
+			);
+			const auth = resolveSecretHeaders(guide.auth, DOMAIN);
+			expect(auth.absentRequired).toEqual([]);
+			expect(auth.absentOptional).toEqual([]);
+			expect(auth.headers["Authorization"]).toBeTruthy();
+			expect(auth.headers["Authorization"]!.startsWith("Bearer ")).toBe(true);
 			// The secret header must never be agent-suppliable.
 			for (const op of guide.operations) {
 				expect(op.params["Authorization"]).toBeUndefined();
@@ -147,12 +109,8 @@ describe("GitHub live integration smoke", () => {
 describe("GitHub (authenticated) — Group K ops", () => {
 	itWhen(
 		"getAuthenticatedUser returns the token's user (auth-gated proof)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const result = (await authRestGet(
-				guidesDir,
-				"getAuthenticatedUser",
-				{},
-			)) as {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const result = (await fetchOp(guidesDir, "getAuthenticatedUser", {})) as {
 				data: { login?: string; id?: number };
 			};
 			expect(result.data).toBeTruthy();
@@ -165,8 +123,8 @@ describe("GitHub (authenticated) — Group K ops", () => {
 
 	itWhen(
 		"listWorkflowRuns returns a repo's recent runs",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const result = (await authPaginate(guidesDir, "listWorkflowRuns", {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const result = (await fetchOp(guidesDir, "listWorkflowRuns", {
 				owner: "nodejs",
 				repo: "node",
 			})) as { items: { id?: number; status?: string }[] };
@@ -179,14 +137,14 @@ describe("GitHub (authenticated) — Group K ops", () => {
 
 	itWhen(
 		"getWorkflowRun returns a single run derived from the list",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const list = (await authPaginate(guidesDir, "listWorkflowRuns", {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const list = (await fetchOp(guidesDir, "listWorkflowRuns", {
 				owner: "nodejs",
 				repo: "node",
 			})) as { items: { id?: number }[] };
 			expect(list.items.length).toBeGreaterThan(0);
 			const runId = list.items[0]!.id!;
-			const result = (await authRestGet(guidesDir, "getWorkflowRun", {
+			const result = (await fetchOp(guidesDir, "getWorkflowRun", {
 				owner: "nodejs",
 				repo: "node",
 				run_id: runId,
@@ -200,17 +158,17 @@ describe("GitHub (authenticated) — Group K ops", () => {
 
 	itWhen(
 		"listWorkflowRunsForWorkflow returns runs for one workflow file",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const list = (await authPaginate(guidesDir, "listWorkflowRuns", {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const list = (await fetchOp(guidesDir, "listWorkflowRuns", {
 				owner: "nodejs",
 				repo: "node",
 			})) as { items: { path?: string }[] };
 			expect(typeof list.items[0]!.path).toBe("string");
-			const result = (await authPaginate(
-				guidesDir,
-				"listWorkflowRunsForWorkflow",
-				{ owner: "nodejs", repo: "node", workflow_id: list.items[0]!.path! },
-			)) as { items: { id?: number }[] };
+			const result = (await fetchOp(guidesDir, "listWorkflowRunsForWorkflow", {
+				owner: "nodejs",
+				repo: "node",
+				workflow_id: list.items[0]!.path!,
+			})) as { items: { id?: number }[] };
 			expect(Array.isArray(result.items)).toBe(true);
 			expect(result.items.length).toBeGreaterThan(0);
 		}),
@@ -219,8 +177,8 @@ describe("GitHub (authenticated) — Group K ops", () => {
 
 	itWhen(
 		"listCheckRunsForRef returns check runs for the default branch",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
-			const result = (await authRestGet(guidesDir, "listCheckRunsForRef", {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			const result = (await fetchOp(guidesDir, "listCheckRunsForRef", {
 				owner: "nodejs",
 				repo: "node",
 				ref: "main",
@@ -240,7 +198,7 @@ describe("GitHub (authenticated) — Group K ops", () => {
 describe("GitHub Group A — repository info", () => {
 	itWhen(
 		"searchRepos returns results via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchRepos", {
 				q: "octocat",
 			})) as { items: unknown[] };
@@ -251,7 +209,7 @@ describe("GitHub Group A — repository info", () => {
 
 	itWhen(
 		"listOrgRepos lists an org's public repos",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listOrgRepos", {
 				org: ORG,
 			})) as { items: unknown[] };
@@ -263,7 +221,7 @@ describe("GitHub Group A — repository info", () => {
 
 	itWhen(
 		"getRepo returns a single repo",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getRepo", {
 				owner: OWNER,
 				repo: REPO,
@@ -277,7 +235,7 @@ describe("GitHub Group A — repository info", () => {
 
 	itWhen(
 		"getRepoLanguages returns a language→bytes map",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getRepoLanguages", {
 				owner: OWNER,
 				repo: REPO,
@@ -291,7 +249,7 @@ describe("GitHub Group A — repository info", () => {
 
 	itWhen(
 		"getRepoTopics returns a names envelope",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getRepoTopics", {
 				owner: OWNER,
 				repo: REPO,
@@ -304,7 +262,7 @@ describe("GitHub Group A — repository info", () => {
 
 	itWhen(
 		"listRepoTags returns a flat array via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listRepoTags", {
 				owner: OWNER,
 				repo: REPO,
@@ -316,7 +274,7 @@ describe("GitHub Group A — repository info", () => {
 
 	itWhen(
 		"listRepoContributors returns contributors",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listRepoContributors", {
 				owner: OWNER,
 				repo: REPO,
@@ -328,7 +286,7 @@ describe("GitHub Group A — repository info", () => {
 
 	itWhen(
 		"listPublicRepos lists public repos",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listPublicRepos")) as {
 				items: unknown[];
 			};
@@ -339,7 +297,7 @@ describe("GitHub Group A — repository info", () => {
 
 	itWhen(
 		"listUserRepos lists a user's public repos",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listUserRepos", {
 				username: USER,
 			})) as { items: unknown[] };
@@ -350,7 +308,7 @@ describe("GitHub Group A — repository info", () => {
 
 	itWhen(
 		"listRepoActivities returns a flat array via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listRepoActivities", {
 				owner: OWNER,
 				repo: REPO,
@@ -368,7 +326,7 @@ describe("GitHub Group A — repository info", () => {
 describe("GitHub Group B — repository contents", () => {
 	itWhen(
 		"getRepoReadme returns the base64-encoded README",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getRepoReadme", {
 				owner: OWNER,
 				repo: REPO,
@@ -383,7 +341,7 @@ describe("GitHub Group B — repository contents", () => {
 
 	itWhen(
 		"getRepoContent fetches a file at a path",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getRepoContent", {
 				owner: OWNER,
 				repo: REPO,
@@ -404,7 +362,7 @@ describe("GitHub Group B — repository contents", () => {
 describe("GitHub Group C — commits & branches", () => {
 	itWhen(
 		"listCommits returns a flat array via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listCommits", {
 				owner: OWNER,
 				repo: REPO,
@@ -417,7 +375,7 @@ describe("GitHub Group C — commits & branches", () => {
 
 	itWhen(
 		"getCommit returns a single commit",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getCommit", {
 				owner: OWNER,
 				repo: REPO,
@@ -432,7 +390,7 @@ describe("GitHub Group C — commits & branches", () => {
 
 	itWhen(
 		"compareCommits compares two refs",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "compareCommits", {
 				owner: OWNER,
 				repo: REPO,
@@ -447,7 +405,7 @@ describe("GitHub Group C — commits & branches", () => {
 
 	itWhen(
 		"listCommitBranches lists branches containing the commit",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listCommitBranches", {
 				owner: OWNER,
 				repo: REPO,
@@ -460,7 +418,7 @@ describe("GitHub Group C — commits & branches", () => {
 
 	itWhen(
 		"listCommitPulls lists PRs associated with the commit",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listCommitPulls", {
 				owner: OWNER,
 				repo: REPO,
@@ -473,7 +431,7 @@ describe("GitHub Group C — commits & branches", () => {
 
 	itWhen(
 		"listBranches lists the repo's branches",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listBranches", {
 				owner: OWNER,
 				repo: REPO,
@@ -485,7 +443,7 @@ describe("GitHub Group C — commits & branches", () => {
 
 	itWhen(
 		"getBranch returns a single branch",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getBranch", {
 				owner: OWNER,
 				repo: REPO,
@@ -505,7 +463,7 @@ describe("GitHub Group C — commits & branches", () => {
 describe("GitHub Group D — issues & comments", () => {
 	itWhen(
 		"listRepoIssues lists the repo's issues",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listRepoIssues", {
 				owner: OWNER,
 				repo: REPO,
@@ -517,7 +475,7 @@ describe("GitHub Group D — issues & comments", () => {
 
 	itWhen(
 		"getIssue returns a single issue",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getIssue", {
 				owner: OWNER,
 				repo: REPO,
@@ -532,7 +490,7 @@ describe("GitHub Group D — issues & comments", () => {
 
 	itWhen(
 		"getIssueComment returns a single comment",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Derive a real comment id from the issue-scoped list.
 			const list = (await fetchOp(guidesDir, "listIssueComments", {
 				owner: OWNER,
@@ -555,7 +513,7 @@ describe("GitHub Group D — issues & comments", () => {
 
 	itWhen(
 		"listIssueComments lists an issue's comments",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listIssueComments", {
 				owner: OWNER,
 				repo: REPO,
@@ -574,7 +532,7 @@ describe("GitHub Group D — issues & comments", () => {
 describe("GitHub Group E — pull requests & comments", () => {
 	itWhen(
 		"listPulls lists the repo's pull requests",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listPulls", {
 				owner: OWNER,
 				repo: REPO,
@@ -586,7 +544,7 @@ describe("GitHub Group E — pull requests & comments", () => {
 
 	itWhen(
 		"getPull returns a single pull request",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const pulls = (await fetchOp(guidesDir, "listPulls", {
 				owner: OWNER,
 				repo: REPO,
@@ -607,7 +565,7 @@ describe("GitHub Group E — pull requests & comments", () => {
 
 	itWhen(
 		"listPullCommits lists commits in a PR",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const pulls = (await fetchOp(guidesDir, "listPulls", {
 				owner: OWNER,
 				repo: REPO,
@@ -625,7 +583,7 @@ describe("GitHub Group E — pull requests & comments", () => {
 
 	itWhen(
 		"listPullFiles lists files changed in a PR",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const pulls = (await fetchOp(guidesDir, "listPulls", {
 				owner: OWNER,
 				repo: REPO,
@@ -643,7 +601,7 @@ describe("GitHub Group E — pull requests & comments", () => {
 
 	itWhen(
 		"listPullReviewComments lists review comments on a PR",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const pulls = (await fetchOp(guidesDir, "listPulls", {
 				owner: OWNER,
 				repo: REPO,
@@ -661,7 +619,7 @@ describe("GitHub Group E — pull requests & comments", () => {
 
 	itWhen(
 		"getPullReviewComment returns a real review comment",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Hello-World's PRs have no review comments, so a real id can't be
 			// derived there. Use a real, durable review comment on torvalds/linux
 			// PR #16 (review comment ids are permanent).
@@ -686,7 +644,7 @@ describe("GitHub Group E — pull requests & comments", () => {
 describe("GitHub Group F — search", () => {
 	itWhen(
 		"searchIssues returns results via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchIssues", {
 				q: `repo:${OWNER}/${REPO} is:issue`,
 			})) as { items: { id?: number }[] };
@@ -698,7 +656,7 @@ describe("GitHub Group F — search", () => {
 
 	itWhen(
 		"searchUsers returns results via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchUsers", {
 				q: "octocat",
 			})) as { items: { login?: string }[] };
@@ -710,7 +668,7 @@ describe("GitHub Group F — search", () => {
 
 	itWhen(
 		"searchCommits returns results via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Commit search requires actual search text — a qualifier-only query
 			// (e.g. `repo:…`) returns 422. A global text query is stable + non-empty.
 			const result = (await fetchOp(guidesDir, "searchCommits", {
@@ -724,7 +682,7 @@ describe("GitHub Group F — search", () => {
 
 	itWhen(
 		"searchTopics returns results via paginate",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchTopics", {
 				q: "javascript",
 			})) as { items: { name?: string }[] };
@@ -736,7 +694,7 @@ describe("GitHub Group F — search", () => {
 
 	itWhen(
 		"searchLabels returns results scoped to a repository id",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Hello-World defines no labels, so scope to torvalds/linux (which has
 			// the default labels) and derive its repository id from getRepo.
 			const repo = (await fetchOp(guidesDir, "getRepo", {
@@ -756,7 +714,7 @@ describe("GitHub Group F — search", () => {
 
 	itWhen(
 		"searchCode succeeds with the token (code search requires auth)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// searchCode is the one GitHub search endpoint that requires a token
 			// even for a read (401 raw). With the optional PAT injected, it now
 			// returns results — the auth benefit in action.
@@ -777,7 +735,7 @@ describe("GitHub Group F — search", () => {
 describe("GitHub Group G — users & organizations", () => {
 	itWhen(
 		"getUser returns a user profile",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getUser", {
 				username: USER,
 			})) as { data: { login?: string; id?: number } };
@@ -790,7 +748,7 @@ describe("GitHub Group G — users & organizations", () => {
 
 	itWhen(
 		"listUsers lists public users",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listUsers")) as {
 				items: unknown[];
 			};
@@ -801,7 +759,7 @@ describe("GitHub Group G — users & organizations", () => {
 
 	itWhen(
 		"getOrg returns an org profile",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getOrg", {
 				org: ORG,
 			})) as { data: { login?: string; id?: number } };
@@ -814,7 +772,7 @@ describe("GitHub Group G — users & organizations", () => {
 
 	itWhen(
 		"listOrgs lists public organizations",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listOrgs")) as {
 				items: unknown[];
 			};
@@ -825,7 +783,7 @@ describe("GitHub Group G — users & organizations", () => {
 
 	itWhen(
 		"listUserOrgs lists a user's organizations",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listUserOrgs", {
 				username: USER,
 			})) as { items: unknown[] };
@@ -842,7 +800,7 @@ describe("GitHub Group G — users & organizations", () => {
 describe("GitHub Group H — releases", () => {
 	itWhen(
 		"listReleases lists a repo's releases",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listReleases", {
 				owner: RELEASE_OWNER,
 				repo: RELEASE_REPO,
@@ -854,7 +812,7 @@ describe("GitHub Group H — releases", () => {
 
 	itWhen(
 		"getLatestRelease returns the latest release",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getLatestRelease", {
 				owner: RELEASE_OWNER,
 				repo: RELEASE_REPO,
@@ -867,7 +825,7 @@ describe("GitHub Group H — releases", () => {
 
 	itWhen(
 		"getReleaseByTag returns a release by tag name",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const list = (await fetchOp(guidesDir, "listReleases", {
 				owner: RELEASE_OWNER,
 				repo: RELEASE_REPO,
@@ -915,7 +873,7 @@ async function firstTreeSha(
 describe("GitHub Group I — git database", () => {
 	itWhen(
 		"getGitBlob returns a base64-encoded blob",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { blobSha } = await firstTreeSha(guidesDir);
 			const result = (await fetchOp(guidesDir, "getGitBlob", {
 				owner: OWNER,
@@ -931,7 +889,7 @@ describe("GitHub Group I — git database", () => {
 
 	itWhen(
 		"getGitTree returns a tree listing",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { treeSha } = await firstTreeSha(guidesDir);
 			const result = (await fetchOp(guidesDir, "getGitTree", {
 				owner: OWNER,
@@ -947,7 +905,7 @@ describe("GitHub Group I — git database", () => {
 
 	itWhen(
 		"listMatchingRefs lists refs matching a pattern",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listMatchingRefs", {
 				owner: OWNER,
 				repo: REPO,
@@ -960,7 +918,7 @@ describe("GitHub Group I — git database", () => {
 
 	itWhen(
 		"getGitRef returns a single reference",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getGitRef", {
 				owner: OWNER,
 				repo: REPO,
@@ -981,7 +939,7 @@ describe("GitHub Group I — git database", () => {
 describe("GitHub Group J — activity / events", () => {
 	itWhen(
 		"listPublicEvents returns public events",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listPublicEvents")) as {
 				items: unknown[];
 			};
@@ -992,7 +950,7 @@ describe("GitHub Group J — activity / events", () => {
 
 	itWhen(
 		"listRepoEvents returns a repo's events",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listRepoEvents", {
 				owner: OWNER,
 				repo: REPO,
@@ -1004,7 +962,7 @@ describe("GitHub Group J — activity / events", () => {
 
 	itWhen(
 		"listRepoNetworkEvents returns network events",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listRepoNetworkEvents", {
 				owner: OWNER,
 				repo: REPO,
@@ -1016,7 +974,7 @@ describe("GitHub Group J — activity / events", () => {
 
 	itWhen(
 		"listUserPublicEvents returns a user's public events (may be empty for inactive users)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// GitHub events only cover ~90 days; octocat (the canonical test user)
 			// is inactive, so this can legitimately be empty. Assert reachability.
 			const result = (await fetchOp(guidesDir, "listUserPublicEvents", {
@@ -1029,7 +987,7 @@ describe("GitHub Group J — activity / events", () => {
 
 	itWhen(
 		"listUserReceivedEvents returns events received by a user",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listUserReceivedEvents", {
 				username: USER,
 			})) as { items: unknown[] };

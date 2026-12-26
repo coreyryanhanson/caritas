@@ -101,7 +101,34 @@ exists so implementers know what to expect.
 - **Risk to integration tests:** None for the API; only affects automated
   fetching of the docs page itself.
 
+### `www.googleapis.com` (Drive API)
+
+- **Observed:** 2026-12-01 during the `google-drive` rollout
+- **Symptom:** after ~60 serial resolve-op executions in under a minute
+  (a comment-discovery walk), every Drive call — including ones that had
+  succeeded minutes earlier with identical params — answered
+  `403 {reason: "forbidden", message: "Permission denied on the
+  service.", status: "PERMISSION_DENIED"}` for ~2–4 minutes, then cleared
+  on its own. Not the documented `rateLimitExceeded` /
+  `userRateLimitExceeded` shape. During the same window the OAuth2 token
+  slot self-healed via a lazy refresh (Google rotates access tokens; the
+  store write is normal refresh machinery).
+- **WAF layer:** Google front-end abuse/rate gating (not a classic WAF;
+  no challenge page, plain JSON error).
+- **Affected endpoints:** all Drive v3 read endpoints observed
+  (`files.list`, `about.get`, …).
+- **Does NOT affect:** modest paced call rates.
+- **Workaround:** pace serial calls (~1 s between ops); on a burst of
+  these 403s, wait a few minutes rather than retrying — hammering
+  extends it.
+- **Risk to integration tests:** real — the google-drive live sweep paces
+  every call (per-file wrapper) and keeps the per-test call count low;
+  discovery walks are bounded.
+
 ## Template
+
+Add new entries above this section (and above the template), never
+inside the fenced block below — the fence is a copy-paste source only.
 
 ```markdown
 ### `domain.tld`

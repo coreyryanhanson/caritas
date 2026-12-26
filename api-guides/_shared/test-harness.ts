@@ -1,32 +1,18 @@
 /**
- * Shared recipe-setup harness for co-located guide tests.
- *
- * Layer 1 only: temp-dir plumbing. Copies guide folders into a throwaway dir
- * so the real `apiFetch` pipeline runs against an isolated user-guides dir.
- * This is the part that is byte-for-byte identical across every guide's
- * tests; it never touches any API.
- *
- * Layer 1.5 — the keyed-guide resolve-op seam: `createResolveOpFn` runs one
- * op through the canonical `resolveOpForExecution` pipeline (the exact path
- * api-fetch and /api verify ride), so keyed guides' live tests stop
- * re-implementing the auth-resolution sequence per-file.
- *
- * Layer 2 — the `fetchOp` wrapper + per-op assertions — stays per-file. The
- * wrapper encodes domain-specific shape (delay, 503-retry) and
- * cannot be shared. Auth resolution is not per-file: keyed guides ride the
- * `createResolveOpFn` pipeline above. But the bare bootstrap (load recipe, dispatch on `via`) is
- * generic and lives here as `createFetchOp`; per-file wrappers compose around it.
- *
- * Not under `core/`: this is peer test plumbing, not framework code. A guide
- * imports it via a relative path (`../_shared/test-harness.js`); base code
- * never imports it.
+ * Shared recipe-test harness: temp-dir plumbing, the canonical resolve-op
+ * seam (`createResolveOpFn` / `createResolveOpOutcomeFn`), and the live gate
+ * (`itWhen`). Peer test plumbing, not framework code — guides import it via
+ * `../_shared/test-harness.js`. Harness contract and per-file rules live in
+ * `api-guides/CONTRIBUTING.md`.
  */
 
+import { createHash } from "node:crypto";
 import {
 	copyFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	readdirSync,
 	rmSync,
 	statSync,
@@ -35,15 +21,17 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ApiGuide, Operation } from "pi-lean-host/core/api-guide-types.js";
-import type { TransformFn } from "pi-lean-host/core/local-helpers.js";
-import { it } from "vitest";
+import type {
+	ResolveOpOptions,
+	ResolveOpResult,
+} from "pi-lean-host/core/resolve-op.js";
+import { expect, it } from "vitest";
 
 const _dirname = dirname(fileURLToPath(import.meta.url));
 // _shared/ lives one level under api-guides/, so the guides root is its parent.
 const REPO_API_GUIDES = join(_dirname, "..");
 
 function copyDir(src: string, dest: string): void {
-	if (!existsSync(src)) return;
 	const entries = readdirSync(src);
 	mkdirSync(dest, { recursive: true });
 	for (const entry of entries) {
@@ -66,6 +54,8 @@ function copyDomains(guidesDir: string, ...domains: string[]): void {
 }
 
 export interface TempDirs {
+	/** Temp guides dir for the fetch/resolve helpers. Vitest's test context
+	 *  is the test body's SECOND argument, not a member here. */
 	guidesDir: string;
 }
 
@@ -74,58 +64,66 @@ const HOST_INTEGRATION = process.env["HOST_INTEGRATION"] === "1";
 /** Live-gate: runs the test only under HOST_INTEGRATION=1, else it.skip. */
 export const itWhen = (HOST_INTEGRATION ? it : it.skip) as typeof it;
 
-/**
- * Generic fetchOp bootstrap: load the recipe from `guidesDir`, find the named
- * op, and dispatch on the op's own `via` (restGet | paginate). Encodes no
- * domain shape. For delay/retry/auth-overlay, compose a per-file wrapper
- * around the returned function — do NOT add options here.
- */
-export function createFetchOp(
+/** Load the guide by domain and find the op by name across all matches
+ *  (multi-recipe safe, like api-fetch). Explicit throw instead of `!` so a
+ *  typo'd op name reads as a message, not a context-free undefined deref. */
+async function findGuideOp(
+	guidesDir: string,
 	domain: string,
-): (
+	name: string,
+): Promise<{ guide: ApiGuide; op: Operation; dirName: string }> {
+	const { setUserGuidesDir, findGuidesByDomain } = await import(
+		"pi-lean-host/core/guide-store.js"
+	);
+	setUserGuidesDir(guidesDir);
+	const match = findGuidesByDomain(domain).find(({ guide }) =>
+		guide.operations.some((o) => o.name === name),
+	);
+	if (!match) throw new Error(`op ${name} not found for ${domain}`);
+	return {
+		guide: match.guide,
+		op: match.guide.operations.find((o) => o.name === name)!,
+		dirName: match.dirName,
+	};
+}
+
+export type ResolveOpCallOptions = Pick<
+	ResolveOpOptions,
+	"saveTo" | "gatherAll"
+>;
+
+type ResolveOpOutcomeFn = (
 	guidesDir: string,
 	name: string,
 	params?: Record<string, unknown>,
-) => Promise<unknown> {
-	return async (guidesDir, name, params = {}) => {
-		const { restGet, paginate } = await import("pi-lean-host/core/helpers.js");
-		const { setUserGuidesDir, findGuidesByDomain } = await import(
-			"pi-lean-host/core/guide-store.js"
+	opts?: ResolveOpCallOptions,
+) => Promise<ResolveOpResult>;
+
+export type ResolveOpFn = (
+	guidesDir: string,
+	name: string,
+	params?: Record<string, unknown>,
+	opts?: ResolveOpCallOptions,
+) => Promise<unknown>;
+
+/**
+ * Run one op through the canonical resolve-op pipeline and return the full
+ * `ResolveOpResult` (including `authOpts`/`authFooter` for output-channel
+ * audits). Executor throws propagate; pipeline rejections stay in the returned
+ * envelope. Always fresh so live tests never read a cached body.
+ */
+export function createResolveOpOutcomeFn(domain: string): ResolveOpOutcomeFn {
+	return async (guidesDir, name, params = {}, opts = {}) => {
+		const match = await findGuideOp(guidesDir, domain, name);
+		const { resolveOpForExecution } = await import(
+			"pi-lean-host/core/resolve-op.js"
 		);
-		setUserGuidesDir(guidesDir);
-		// Resolve like the real api-fetch tool: every guide claiming `domain`,
-		// then the op by name across all matches (multi-recipe safe).
-		const match = findGuidesByDomain(domain).find(({ guide }) =>
-			guide.operations.some((o) => o.name === name),
-		)!;
-		const op = match.guide.operations.find((o) => o.name === name)!;
-		// Mirror api-fetch's transform wiring: when the op declares
-		// `transform: true`, load the named `transform` export from the
-		// matched guide's helper.ts and pass it into the executor. Without
-		// this, a transform-adopting op run through the harness would return
-		// raw data and the live assertions would be a silent lie.
-		let transformFn: TransformFn | null = null;
-		if (op.transform === true) {
-			const { loadTransform } = await import(
-				"pi-lean-host/core/local-helpers.js"
-			);
-			transformFn = await loadTransform(match.dirName);
-		}
-		const passTransform = transformFn ?? undefined;
-		return op.via === "paginate"
-			? paginate(match.guide.apiHost, op, params, match.guide, {
-					transformFn: passTransform,
-					dirName: match.dirName,
-					// Live tier is always fresh — a module-level transport cache
-					// could otherwise feed this test a ≤60s-stale body warmed by
-					// an earlier test in the same vitest process.
-					fresh: true,
-				})
-			: restGet(match.guide.apiHost, op, params, match.guide, {
-					transformFn: passTransform,
-					dirName: match.dirName,
-					fresh: true,
-				});
+		return resolveOpForExecution(match.guide, match.op, match.dirName, {
+			userParams: params,
+			saveTo: opts.saveTo,
+			...(opts.gatherAll === undefined ? {} : { gatherAll: opts.gatherAll }),
+			fresh: true,
+		});
 	};
 }
 
@@ -133,44 +131,19 @@ export function createFetchOp(
  * Run one op through the canonical resolve-op pipeline (the exact path
  * api-fetch and /api verify ride): load the guide by domain, resolve the op
  * by name across all matches, execute — auth resolution, helper dispatch and
- * transform wiring all happen inside the pipeline, so per-guide copies of
- * that sequence go away. Throws on every failure mode — pipeline rejection
- * (helper_disabled / auth_required_not_provisioned / oauth_token_missing)
- * and executor throw (HTTP >= 400 HelperError) alike — so the live tier's
- * happy path stays single-expression. Callers wanting the failure envelope
- * catch around this helper.
+ * transform wiring all happen inside the pipeline. Throws on every failure
+ * mode — pipeline rejection (helper_disabled / auth_required_not_provisioned
+ * / oauth_token_missing) and executor throw (HTTP >= 400 HelperError) alike.
+ *
+ * The optional fourth argument threads executor call options: `saveTo` is
+ * the caller's download destination (executor vocabulary, never a param) and
+ * `gatherAll` walks every page of a paginate op. A paginate op with `saveTo`
+ * is rejected by the pipeline.
  */
-export function createResolveOpFn(
-	domain: string,
-): (
-	guidesDir: string,
-	name: string,
-	params?: Record<string, unknown>,
-) => Promise<unknown> {
-	return async (guidesDir, name, params = {}) => {
-		const { setUserGuidesDir, findGuidesByDomain } = await import(
-			"pi-lean-host/core/guide-store.js"
-		);
-		const { resolveOpForExecution } = await import(
-			"pi-lean-host/core/resolve-op.js"
-		);
-		setUserGuidesDir(guidesDir);
-		// Resolve like the real api-fetch tool: every guide claiming `domain`,
-		// then the op by name across all matches (multi-recipe safe). Explicit
-		// throw instead of `!` so a typo'd op name reads as a message, not a
-		// context-free undefined deref.
-		const match = findGuidesByDomain(domain).find(({ guide }) =>
-			guide.operations.some((o) => o.name === name),
-		);
-		if (!match) throw new Error(`op ${name} not found for ${domain}`);
-		const op = match.guide.operations.find((o) => o.name === name)!;
-		const res = await resolveOpForExecution(match.guide, op, match.dirName, {
-			userParams: params,
-			// Never validate a live recipe against a cached body — the module-level
-			// transport cache could otherwise feed this test a ≤60s-stale body
-			// warmed by an earlier test in the same vitest process.
-			fresh: true,
-		});
+export function createResolveOpFn(domain: string): ResolveOpFn {
+	const runOutcome = createResolveOpOutcomeFn(domain);
+	return async (guidesDir, name, params = {}, opts = {}) => {
+		const res = await runOutcome(guidesDir, name, params, opts);
 		if (!res.ok) {
 			// The structured failure payload: which secrets the store lacks for
 			// auth_required_not_provisioned, the human-readable nudge otherwise.
@@ -184,27 +157,22 @@ export function createResolveOpFn(
 	};
 }
 
+type TempBody = (
+	dirs: TempDirs,
+	ctx?: { skip: (note?: string) => void },
+) => Promise<void>;
+
 /**
- * Wrap a test body in temp-dir setup/teardown. Pass the domains to copy in.
- * Returns a fn suitable for `it(..., harness("boletin-oficial-del-estado")(async ({ guidesDir }) => { ... }))`.
- * Vitest's test context (e.g. for `ctx.skip()` inside chain tests) is
- * forwarded as the second argument when the harness runs the body.
- *
- * No-op (returns immediately) when `HOST_INTEGRATION !== "1"`, so bare CI
- * skips the live path without touching the filesystem.
+ * Run a test body against temp copies of the given guide folders. Always
+ * runs when invoked; `itWhen` skips live tests in bare CI before the wrapper
+ * is called. Vitest's test context (e.g. for `ctx.skip()`) is forwarded as
+ * the second argument when the harness runs the body.
  */
-export function withTempDirs(
+export function withTempGuideDir(
 	...domainsToCopy: string[]
-): (
-	fn: (
-		dirs: TempDirs,
-		ctx?: { skip: (note?: string) => void },
-	) => Promise<void>,
-) => (...args: unknown[]) => Promise<void> {
-	const HOST_INTEGRATION = process.env["HOST_INTEGRATION"] === "1";
+): (fn: TempBody) => (...args: unknown[]) => Promise<void> {
 	return (fn) => {
 		return async (...args: unknown[]) => {
-			if (!HOST_INTEGRATION) return;
 			const guidesDir = mkdtempSync(join(tmpdir(), "pi-host-smoke-guides-"));
 			try {
 				copyDomains(guidesDir, ...domainsToCopy);
@@ -220,42 +188,54 @@ export function withTempDirs(
 }
 
 /**
- * Mocked-recipe harness (bare-CI tier). `withTempDirs` above is
- * HOST_INTEGRATION-gated, so mocked-transport tests can't use it — this is
- * its bare-CI twin: copy a real recipe folder into a throwaway guides dir
- * and load it through the real parser, so a wire-form test always
- * exercises the shipped guide.md (the fixture can't drift). Pass the
- * returned `cleanup` to `afterAll`. Global guide-store state
- * (`setUserGuidesDir` + `invalidateCache`) is set per load, matching the
- * `createFetchOp` seam.
+ * Run a test body against a download destination: a throwaway directory plus
+ * a file path inside it (the file itself is not created — the executor writes
+ * it). Tears the directory down when the body settles. For use inside a
+ * `withTempGuideDir` body.
  */
-export function setupMockedRecipe(domain: string): {
-	load: (opName: string) => Promise<{ op: Operation; guide: ApiGuide }>;
-	cleanup: () => void;
-} {
-	const guidesDir = mkdtempSync(join(tmpdir(), "pi-host-mocked-recipe-"));
-	copyDomains(guidesDir, domain);
-	return {
-		load: async (opName) => {
-			const { invalidateCache, setUserGuidesDir } = await import(
-				"pi-lean-host/core/guide-store.js"
-			);
-			const { loadApiGuidesFromDir } = await import(
-				"pi-lean-host/core/guide-catalog.js"
-			);
-			setUserGuidesDir(guidesDir);
-			invalidateCache();
-			const loaded = loadApiGuidesFromDir(guidesDir);
-			const guide = loaded.guides[domain];
-			if (!guide) {
-				throw new Error(
-					`recipe not found: ${domain} (${loaded.malformed.length} malformed)`,
-				);
-			}
-			const op = guide.operations.find((o) => o.name === opName);
-			if (!op) throw new Error(`op ${opName} not found in ${domain}`);
-			return { op, guide };
-		},
-		cleanup: () => rmSync(guidesDir, { recursive: true, force: true }),
+export async function withTempFile(
+	prefix: string,
+	fileName: string,
+	fn: (dest: string) => Promise<void>,
+): Promise<void> {
+	const dir = mkdtempSync(join(tmpdir(), prefix));
+	const dest = join(dir, fileName);
+	try {
+		await fn(dest);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+/** Assert a download op rejected with an HTTP-status HelperError and wrote no file. */
+export async function expectDownloadHttpError(
+	run: () => Promise<unknown>,
+	dest: string,
+	status: number,
+): Promise<void> {
+	const err = (await run().catch((e: unknown) => e)) as {
+		name?: string;
+		field?: string;
+		message?: string;
 	};
+	expect(err.name).toBe("HelperError");
+	expect(err.field).toBe("response");
+	expect(err.message).toContain(String(status));
+	expect(existsSync(dest)).toBe(false);
+}
+
+function fileMd5(path: string): string {
+	return createHash("md5").update(readFileSync(path)).digest("hex");
+}
+
+/** Assert a downloaded file's path and any expected byte count and md5. */
+export function expectDownloadedFile(
+	file: { path?: string; bytes?: number } | undefined,
+	dest: string,
+	expected: { bytes?: number; md5?: string } = {},
+): void {
+	expect(file).toBeTruthy();
+	expect(file?.path).toBe(dest);
+	if (expected.bytes !== undefined) expect(file?.bytes).toBe(expected.bytes);
+	if (expected.md5 !== undefined) expect(fileMd5(dest)).toBe(expected.md5);
 }

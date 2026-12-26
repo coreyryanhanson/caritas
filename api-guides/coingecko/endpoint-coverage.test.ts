@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "coingecko.com";
@@ -58,7 +58,7 @@ async function runPaginate(
 describe("CoinGecko live integration (authenticated)", () => {
 	it(
 		"declares the full set of operations",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -337,7 +337,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"parses and loads the CoinGecko recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -360,7 +360,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"listMarkets fetches a page with the key injected from the store",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runPaginate(guidesDir, "listMarkets", {
 				vs_currency: "usd",
 			});
@@ -374,7 +374,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getCoin fetches a single coin detail with the key injected",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getCoin", {
 				id: "bitcoin",
 				localization: false,
@@ -388,7 +388,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getCoinByContract fetches coin data by contract address",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getCoinByContract", {
 				id: "ethereum",
 				contract_address: "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
@@ -401,7 +401,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getTickers fetches coin tickers",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getTickers", {
 				id: "bitcoin",
 			});
@@ -416,7 +416,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getHistory fetches a historical snapshot at a date",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const d = new Date(Date.now() - 86_400_000);
 			const date = `${String(d.getDate()).padStart(2, "0")}-${String(
 				d.getMonth() + 1,
@@ -434,7 +434,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getMarketChart fetches price/market-cap/volume series",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getMarketChart", {
 				id: "bitcoin",
 				days: "1",
@@ -449,7 +449,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getMarketChartRange fetches a series within a time range",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getMarketChartRange", {
 				id: "bitcoin",
 				from: isoDate(new Date(Date.now() - 3 * 86_400_000)),
@@ -464,7 +464,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getOhlc fetches candlestick rows",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getOhlc", {
 				id: "bitcoin",
 				days: "1",
@@ -479,7 +479,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getContractMarketChart fetches a token chart by contract address",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getContractMarketChart", {
 				id: "ethereum",
 				contract_address: "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
@@ -494,7 +494,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getContractMarketChartRange fetches a token chart within a time range",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(
 				guidesDir,
 				"getContractMarketChartRange",
@@ -514,7 +514,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getSimplePrice fetches live prices with the key injected",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getSimplePrice", {
 				ids: "bitcoin,ethereum",
 				vs_currencies: "usd",
@@ -528,7 +528,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getTokenPrice fetches token price by contract address",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getTokenPrice", {
 				id: "ethereum",
 				contract_addresses: "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
@@ -544,7 +544,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getSupportedCurrencies returns an array of currency codes",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getSupportedCurrencies", {});
 			const data = result.data as string[];
 			expect(Array.isArray(data)).toBe(true);
@@ -555,7 +555,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getExchangeRates returns BTC exchange rates",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getExchangeRates", {});
 			const data = result.data as { rates: Record<string, unknown> };
 			expect(data["rates"]).toBeTruthy();
@@ -566,7 +566,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"search returns grouped matches for a query",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "search", {
 				query: "bitcoin",
 			});
@@ -579,7 +579,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getTrending returns trending coins, nfts and categories",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getTrending", {});
 			const data = result.data as { coins: unknown[] };
 			expect(Array.isArray(data["coins"])).toBe(true);
@@ -590,7 +590,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getGlobal returns aggregate crypto market data",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getGlobal", {});
 			const data = result.data as { data: Record<string, unknown> };
 			expect(data["data"]).toBeTruthy();
@@ -603,7 +603,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getGlobalDefi returns aggregate DeFi market data",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getGlobalDefi", {});
 			const data = result.data as { data: Record<string, unknown> };
 			expect(data["data"]).toBeTruthy();
@@ -616,7 +616,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getCategoriesList returns the flat category ID map",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getCategoriesList", {});
 			const data = result.data as Record<string, unknown>[];
 			expect(Array.isArray(data)).toBe(true);
@@ -629,7 +629,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getCategories returns categories with market data",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getCategories", {});
 			const data = result.data as Record<string, unknown>[];
 			expect(Array.isArray(data)).toBe(true);
@@ -642,7 +642,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getCoinList returns the coin ID/symbol/name map",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getCoinList", {});
 			const data = result.data as Record<string, unknown>[];
 			expect(Array.isArray(data)).toBe(true);
@@ -654,7 +654,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getAssetPlatforms returns the supported chain map",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getAssetPlatforms", {});
 			const data = result.data as Record<string, unknown>[];
 			expect(Array.isArray(data)).toBe(true);
@@ -666,7 +666,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getExchangesList returns the exchange ID map",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getExchangesList", {});
 			const data = result.data as Record<string, unknown>[];
 			expect(Array.isArray(data)).toBe(true);
@@ -679,7 +679,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getExchanges fetches a page of exchanges with the key injected",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runPaginate(guidesDir, "getExchanges", {});
 			expect(Array.isArray(result.items)).toBe(true);
 			expect(result.items.length).toBeGreaterThan(0);
@@ -692,7 +692,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getExchange fetches exchange data by id",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getExchange", {
 				id: "binance",
 			});
@@ -704,7 +704,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getExchangeTickers fetches an exchange's tickers",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getExchangeTickers", {
 				id: "binance",
 			});
@@ -717,7 +717,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getExchangeVolumeChart fetches a historical volume series",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getExchangeVolumeChart", {
 				id: "binance",
 				days: "1",
@@ -732,7 +732,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getDerivativesExchangesList returns the derivative exchange ID map",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(
 				guidesDir,
 				"getDerivativesExchangesList",
@@ -749,7 +749,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getDerivatives returns all derivative tickers",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getDerivatives", {});
 			const data = result.data as Record<string, unknown>[];
 			expect(Array.isArray(data)).toBe(true);
@@ -762,7 +762,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getDerivativesExchanges fetches a page of derivatives exchanges",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runPaginate(
 				guidesDir,
 				"getDerivativesExchanges",
@@ -779,7 +779,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getDerivativesExchange fetches a derivatives exchange by id",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getDerivativesExchange", {
 				id: "binance_futures",
 			});
@@ -792,7 +792,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getNftsList fetches a page of NFT collections",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runPaginate(guidesDir, "getNftsList", {});
 			expect(Array.isArray(result.items)).toBe(true);
 			expect(result.items.length).toBeGreaterThan(0);
@@ -805,7 +805,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getNft fetches NFT collection data by id",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getNft", {
 				id: "pudgy-penguins",
 			});
@@ -818,7 +818,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getNftByContract fetches NFT collection data by contract address",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getNftByContract", {
 				asset_platform_id: "ethereum",
 				contract_address: "0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d",
@@ -831,7 +831,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getEntitiesList returns the treasury entity ID map",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getEntitiesList", {});
 			const data = result.data as Record<string, unknown>[];
 			expect(Array.isArray(data)).toBe(true);
@@ -844,7 +844,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getTreasuryByCoin fetches treasury holdings by coin id",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runPaginate(guidesDir, "getTreasuryByCoin", {
 				entity: "companies",
 				coin_id: "bitcoin",
@@ -860,7 +860,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getTreasuryByEntity fetches an entity's treasury record",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getTreasuryByEntity", {
 				entity_id: "strategy",
 			});
@@ -876,7 +876,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getTreasuryHoldingChart fetches a holdings chart series",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getTreasuryHoldingChart", {
 				entity_id: "strategy",
 				coin_id: "bitcoin",
@@ -892,7 +892,7 @@ describe("CoinGecko live integration (authenticated)", () => {
 
 	itWhen(
 		"getTreasuryTransactions fetches an entity's transaction history",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = await runRestGet(guidesDir, "getTreasuryTransactions", {
 				entity_id: "strategy",
 				coin_ids: "bitcoin",

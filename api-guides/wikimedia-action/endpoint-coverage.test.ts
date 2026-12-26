@@ -18,18 +18,18 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "wikipedia.org";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; delay wrapper stays here) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; delay wrapper stays here) ──
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const _fetch = createFetchOp(DOMAIN);
+const _fetch = createResolveOpFn(DOMAIN);
 
 async function fetchOp(
 	guidesDir: string,
@@ -63,7 +63,7 @@ const TITLE_PREFIX = "wiki";
 describe("Action API baseline", () => {
 	itWhen(
 		"parses and loads the recipe with all 29 ops",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -87,7 +87,7 @@ describe("Action API baseline", () => {
 describe("EnWiki Action Group A — search", () => {
 	itWhen(
 		"searchPages returns results via offset-limit paginate",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -103,7 +103,7 @@ describe("EnWiki Action Group A — search", () => {
 
 	itWhen(
 		"openSearch returns the zipped row objects via restGet",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -126,7 +126,7 @@ describe("EnWiki Action Group A — search", () => {
 
 	itWhen(
 		"prefixSearch returns results via offset-limit paginate (psoffset)",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -148,7 +148,7 @@ describe("EnWiki Action Group A — search", () => {
 describe("EnWiki Action B — page content & properties", () => {
 	itWhen(
 		"parsePage renders page HTML at {parse.text.*}",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -167,7 +167,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageContent returns raw wikitext",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -183,7 +183,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageInfo returns page metadata",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -199,7 +199,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageCategories returns a non-empty categories list",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -215,7 +215,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageLinks returns a non-empty links list",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -231,7 +231,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageImages returns a non-empty images list",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -247,7 +247,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageExtLinks returns a non-empty extlinks list",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -265,7 +265,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageTemplates returns a non-empty templates list",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -281,7 +281,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageRedirects returns a list",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -296,7 +296,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageLangLinks returns a non-empty langlinks list",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -312,7 +312,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageContributors returns a non-empty contributors list",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -328,7 +328,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageCategoryInfo returns a categoryinfo stats object",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -344,7 +344,7 @@ describe("EnWiki Action B — page content & properties", () => {
 
 	itWhen(
 		"getPageRevisions returns a non-empty revisions list",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -369,7 +369,7 @@ describe("EnWiki Action B — page content & properties", () => {
 describe("EnWiki Action C — catalog lists", () => {
 	itWhen(
 		"listAllPages returns results via tokenBag paginate",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -385,7 +385,7 @@ describe("EnWiki Action C — catalog lists", () => {
 
 	itWhen(
 		"listCategoryMembers returns category members",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -401,7 +401,7 @@ describe("EnWiki Action C — catalog lists", () => {
 
 	itWhen(
 		"listAllCategories returns categories",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -416,7 +416,7 @@ describe("EnWiki Action C — catalog lists", () => {
 
 	itWhen(
 		"listBacklinks returns pages linking to target",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -432,7 +432,7 @@ describe("EnWiki Action C — catalog lists", () => {
 
 	itWhen(
 		"listUserContribs returns a user's contributions",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -448,7 +448,7 @@ describe("EnWiki Action C — catalog lists", () => {
 
 	itWhen(
 		"listLogEvents returns log entries",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -463,7 +463,7 @@ describe("EnWiki Action C — catalog lists", () => {
 
 	itWhen(
 		"listRandom returns random pages",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -479,7 +479,7 @@ describe("EnWiki Action C — catalog lists", () => {
 
 	itWhen(
 		"listAllUsers returns registered users",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -495,7 +495,7 @@ describe("EnWiki Action C — catalog lists", () => {
 
 	itWhen(
 		"listProtectedTitles returns an array (may be empty)",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -515,7 +515,7 @@ describe("EnWiki Action C — catalog lists", () => {
 describe("enwiki Action D — site metadata + user lookup", () => {
 	itWhen(
 		"getSiteInfo returns wiki general info",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -530,7 +530,7 @@ describe("enwiki Action D — site metadata + user lookup", () => {
 
 	itWhen(
 		"getUserInfo returns a user's public info",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -547,7 +547,7 @@ describe("enwiki Action D — site metadata + user lookup", () => {
 
 	itWhen(
 		"listExtUrlUsage returns pages linking to a URL",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {
@@ -569,7 +569,7 @@ describe("enwiki Action D — site metadata + user lookup", () => {
 describe("EnWiki Action existing op — listRecentChanges", () => {
 	itWhen(
 		"listRecentChanges still returns via tokenBag paginate",
-		withTempDirs(
+		withTempGuideDir(
 			"wikipedia-rest",
 			"wikimedia-action",
 		)(async ({ guidesDir }) => {

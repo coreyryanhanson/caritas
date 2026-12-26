@@ -13,17 +13,17 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "wayback-cdx-server";
 const DOMAIN = "archive.org";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper) ──
 
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 const CDX_FIELDS = [
 	"urlkey",
@@ -42,7 +42,7 @@ const CDX_FIELDS = [
 describe("Wayback CDX live integration smoke", () => {
 	itWhen(
 		"parses and loads the web.archive.org recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -68,7 +68,7 @@ describe("Wayback CDX live integration smoke", () => {
 describe("Wayback CDX Server Group A — queryCdx (post-transform objects)", () => {
 	itWhen(
 		"queryCdx returns row objects zipped against the CDX field header",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "queryCdx", {
 				url: "example.com",
 				limit: 2,
@@ -83,7 +83,7 @@ describe("Wayback CDX Server Group A — queryCdx (post-transform objects)", () 
 
 	itWhen(
 		"queryCdx limit=-1 returns a single most-recent capture",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "queryCdx", {
 				url: "example.com",
 				limit: -1,
@@ -98,7 +98,7 @@ describe("Wayback CDX Server Group A — queryCdx (post-transform objects)", () 
 
 	itWhen(
 		"queryCdx filter and fl narrow the result set",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "queryCdx", {
 				url: "example.com",
 				limit: 5,
@@ -121,7 +121,7 @@ describe("Wayback CDX Server Group A — queryCdx (post-transform objects)", () 
 describe("Wayback Memento Group B — getTimemap", () => {
 	itWhen(
 		"getTimemap returns link-format text with memento rels",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// archive.org/developers/metadata.html has a compact TimeMap
 			// (19 mementos, ~3KB); example.com's is tens of MB and exceeds
 			// the transport body cap.

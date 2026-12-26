@@ -25,7 +25,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { itWhen, withTempDirs } from "../_shared/test-harness.js";
+import { itWhen, withTempGuideDir } from "../_shared/test-harness.js";
 
 const HOST_INTEGRATION = process.env["HOST_INTEGRATION"] === "1";
 // Live ops need a real key — DEMO_KEY (the shipped placeholder) is
@@ -51,6 +51,9 @@ async function fetchOp(
 	setUserGuidesDir(guidesDir);
 	const loaded = loadApiGuidesFromDir(guidesDir);
 	const guide = loaded.guides[DIR]!;
+	if (guide.auth.kind !== "none") {
+		throw new Error("data-gov guide must declare auth.kind: none");
+	}
 	// Allow a registered api.data.gov key (1,000 req/hr) to override the
 	// shipped DEMO_KEY placeholder (10 req/long-window) at live-test time.
 	// Post-parse object mutation — restGet reads guide.auth.headers per call,
@@ -64,8 +67,8 @@ async function fetchOp(
 	// Dispatch on the operation's declared executor so the paginated op
 	// exercises the real `paginate` path, not a restGet stand-in.
 	return op.via === "paginate"
-		? paginate(guide.apiHost, op, params, guide)
-		: restGet(guide.apiHost, op, params, guide);
+		? paginate(guide.apiHost, op, params, guide, { fresh: true })
+		: restGet(guide.apiHost, op, params, guide, { fresh: true });
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -75,7 +78,7 @@ async function fetchOp(
 describe("resources.data.gov live integration smoke", () => {
 	itWhen(
 		"parses and loads the Data.gov recipe from a temp user dir",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -86,6 +89,7 @@ describe("resources.data.gov live integration smoke", () => {
 			const guide = loaded.guides[DIR]!;
 			expect(guide.apiHost).toBe("https://api.gsa.gov");
 			expect(guide.auth.kind).toBe("none");
+			if (guide.auth.kind !== "none") return;
 			// The DEMO_KEY header is injected for every request via auth.headers.
 			expect(guide.auth.headers?.["X-Api-Key"]).toBe("DEMO_KEY");
 			// searchDatasets + 3 lookup tables + location geometry + 3 harvest.
@@ -95,7 +99,7 @@ describe("resources.data.gov live integration smoke", () => {
 
 	itWhenLive(
 		"searchDatasets (pre-existing op) returns a page via the declared cursor paginator",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Dispatch on op.via → paginate (cursor). The recipe's per_page
 			// default (2) bounds the page; no gatherAll, so one request.
 			const result = (await fetchOp(guidesDir, "searchDatasets")) as {
@@ -115,7 +119,7 @@ describe("resources.data.gov live integration smoke", () => {
 describe("resources.data.gov Group A — dataset metadata", () => {
 	itWhenLive(
 		"getKeywords returns the most-used keywords with counts",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getKeywords")) as {
 				data: { keywords?: { keyword?: string; count?: number }[] };
 			};
@@ -129,7 +133,7 @@ describe("resources.data.gov Group A — dataset metadata", () => {
 
 	itWhenLive(
 		"getOrganizations returns the publishing organizations with slugs",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getOrganizations")) as {
 				data: { organizations?: { slug?: string }[] };
 			};
@@ -142,7 +146,7 @@ describe("resources.data.gov Group A — dataset metadata", () => {
 
 	itWhenLive(
 		"searchLocations autocompletes Colorado into a non-empty locations list",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchLocations", {
 				q: "Colorado",
 			})) as {
@@ -163,7 +167,7 @@ describe("resources.data.gov Group A — dataset metadata", () => {
 describe("resources.data.gov Group B — location geometry", () => {
 	itWhenLive(
 		"getLocationGeometry returns GeoJSON geometry for a location id from searchLocations",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			// Derive a real location id (numeric, from the autocomplete index).
 			const search = (await fetchOp(guidesDir, "searchLocations", {
 				q: "Colorado",
@@ -197,7 +201,7 @@ describe("resources.data.gov Group C — harvest records", () => {
 
 	itWhenLive(
 		"getHarvestRecord resolves and returns the documented 404 error shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "getHarvestRecord", { record_id: FAKE_UUID }),
 			).rejects.toThrow(/Unexpected HTTP 404/);
@@ -207,7 +211,7 @@ describe("resources.data.gov Group C — harvest records", () => {
 
 	itWhenLive(
 		"getHarvestRecordRaw resolves and returns the documented 404 error shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "getHarvestRecordRaw", {
 					record_id: FAKE_UUID,
@@ -219,7 +223,7 @@ describe("resources.data.gov Group C — harvest records", () => {
 
 	itWhenLive(
 		"getHarvestRecordTransformed resolves and returns the documented 404 error shape",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			await expect(
 				fetchOp(guidesDir, "getHarvestRecordTransformed", {
 					record_id: FAKE_UUID,

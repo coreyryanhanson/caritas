@@ -1,26 +1,31 @@
 /**
  * Internet Archive recipe validity tests — endpoint coverage + live fetch sanity.
  *
- * Tests the live Internet Archive API: parses the recipe, executes every
- * defined operation against the live endpoint, and asserts the response has
- * the expected shape.
- *
- * Skipped in bare CI — opt in via HOST_INTEGRATION=1.
+ * Live (HOST_INTEGRATION=1): parses the recipe, executes every defined
+ * operation against the live endpoint, and asserts the response has the
+ * expected shape. Download executor semantics (accept substitution,
+ * missing-`saveTo` refusal) are host functionality, not duplicated here.
  * Co-located with the guide it tests.
  */
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
+	expectDownloadHttpError,
+	expectDownloadedFile,
 	itWhen,
-	withTempDirs,
+	withTempFile,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
+const DIR = "internet-archive";
 const DOMAIN = "archive.org";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper) ──
+// ── Per-recipe fetch helper ─────────────────────────────────────────
 
-const fetchOp = createFetchOp(DOMAIN);
+// Every op rides the canonical resolve-op pipeline; download calls pass
+// `saveTo` as executor vocabulary (`RestGetOptions`), never a param.
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // ═══════════════════════════════════════════════════════════════════
 // Parsing baseline
@@ -29,7 +34,7 @@ const fetchOp = createFetchOp(DOMAIN);
 describe("Internet Archive live integration smoke", () => {
 	itWhen(
 		"parses and loads the Internet Archive recipe from a temp user dir",
-		withTempDirs("internet-archive")(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -40,20 +45,21 @@ describe("Internet Archive live integration smoke", () => {
 			const guide = loaded.guides["internet-archive"]!;
 			expect(guide.apiHost).toBe("https://archive.org");
 			expect(guide.auth.kind).toBe("none");
-			expect(guide.operations.length).toBe(4);
+			expect(guide.operations.length).toBe(5);
 			const names = guide.operations.map((o) => o.name);
 			expect(names).toEqual([
 				"getItemMetadata",
 				"getItemField",
 				"getItemFilesSlice",
 				"searchItems",
+				"downloadItemFile",
 			]);
 		}),
 	);
 
 	itWhen(
 		"getItemMetadata fetches the full item record",
-		withTempDirs("internet-archive")(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getItemMetadata", {
 				identifier: "nasa",
 			})) as { data: Record<string, unknown> };
@@ -73,7 +79,7 @@ describe("Internet Archive live integration smoke", () => {
 describe("Internet Archive Group A — metadata partial reads", () => {
 	itWhen(
 		"getItemField reads a single top-level metadata field",
-		withTempDirs("internet-archive")(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getItemField", {
 				identifier: "xfetch",
 				field: "server",
@@ -86,7 +92,7 @@ describe("Internet Archive Group A — metadata partial reads", () => {
 
 	itWhen(
 		"getItemFilesSlice returns a non-empty files array slice",
-		withTempDirs("internet-archive")(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getItemFilesSlice", {
 				identifier: "nasa",
 				start: 0,
@@ -109,7 +115,7 @@ describe("Internet Archive Group A — metadata partial reads", () => {
 describe("Internet Archive Group B — Search API", () => {
 	itWhen(
 		"searchItems returns a non-empty docs array via the page paginator",
-		withTempDirs("internet-archive")(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchItems", {
 				q: "test",
 				fl: "identifier",
@@ -122,14 +128,89 @@ describe("Internet Archive Group B — Search API", () => {
 
 	itWhen(
 		"searchItems sort param works as a plain key=value (no helper needed)",
-		withTempDirs("internet-archive")(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "searchItems", {
 				q: "test",
 				fl: "identifier,downloads",
 				sort: "downloads desc",
-			})) as { items: unknown[] };
+			})) as { items: { downloads: number }[] };
 			expect(Array.isArray(result.items)).toBe(true);
 			expect(result.items.length).toBeGreaterThan(0);
+			// Non-increasing `downloads` proves the server applied the sort —
+			// an ignored sort param would fail this, not just the length check.
+			const downloads = result.items
+				.map((item) => item.downloads)
+				.filter((n): n is number => typeof n === "number");
+			expect(downloads.length).toBeGreaterThan(1);
+			expect(downloads.every((n, i) => i === 0 || downloads[i - 1]! >= n)).toBe(
+				true,
+			);
+		}),
+		20_000,
+	);
+});
+
+// ═════════════════════════════════════════════════════════════════
+// Group C — File downloads
+// ═════════════════════════════════════════════════════════════════
+
+describe("Internet Archive Group C — file downloads", () => {
+	itWhen(
+		"downloadItemFile streams the file to saveTo, byte- and md5-verified against the metadata record",
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			// The declared size + md5 come from the same API's files record —
+			// the download is checked against the provider's own integrity
+			// fields, not hardcoded byte counts.
+			const meta = (await fetchOp(guidesDir, "getItemMetadata", {
+				identifier: "nasa",
+			})) as {
+				data: { files: { name: string; size: string; md5: string }[] };
+			};
+			const entry = meta.data.files.find(
+				(f) => f.name === "globe_west_540.jpg",
+			);
+			expect(entry).toBeTruthy();
+			// size is optional in the metadata schema — a missing size must fail
+			// as "the record lost its size", not as a NaN byte comparison below.
+			expect(Number.isFinite(Number(entry!.size))).toBe(true);
+
+			await withTempFile("ia-download-", "globe_west_540.jpg", async (dest) => {
+				const result = (await fetchOp(
+					guidesDir,
+					"downloadItemFile",
+					{ identifier: "nasa", fileName: "globe_west_540.jpg" },
+					{ saveTo: dest },
+				)) as {
+					file: { path: string; bytes: number; contentType: string };
+				};
+				expectDownloadedFile(result.file, dest, {
+					bytes: Number(entry!.size),
+					md5: entry!.md5,
+				});
+				expect(result.file.contentType).toBe("image/jpeg");
+			});
+		}),
+		60_000,
+	);
+
+	itWhen(
+		"downloadItemFile surfaces a missing file as an HTTP 404 error, not a written file",
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
+			await withTempFile("ia-download-404-", "missing.jpg", async (dest) => {
+				// The redirector 302s even for missing files; the final datanode
+				// hop answers 404 — checkResponseStatus must name it.
+				await expectDownloadHttpError(
+					() =>
+						fetchOp(
+							guidesDir,
+							"downloadItemFile",
+							{ identifier: "nasa", fileName: "nonexistent-file-xyz.jpg" },
+							{ saveTo: dest },
+						),
+					dest,
+					404,
+				);
+			});
 		}),
 		20_000,
 	);

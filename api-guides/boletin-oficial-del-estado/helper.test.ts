@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { withTempDirs } from "../_shared/test-harness.js";
+import { withTempGuideDir } from "../_shared/test-harness.js";
 import boeHelper from "./helper.js";
 
 const HOST_INTEGRATION = process.env["HOST_INTEGRATION"] === "1";
@@ -141,7 +141,7 @@ describe("BOE helper — query DSL transform", () => {
 describe("BOE helper — live endpoint compose", () => {
 	itWhen(
 		"ISO dates pass through callHelper unchanged (core dateParams handles them later)",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const { setUserGuidesDir } = await import(
 				"pi-lean-host/core/guide-store.js"
 			);
@@ -172,7 +172,7 @@ describe("BOE helper — live endpoint compose", () => {
 
 	itWhen(
 		"listConsolidada with a plain query term returns matches (helper DSL wrap)",
-		withTempDirs("boletin-oficial-del-estado")(async ({ guidesDir }) => {
+		withTempGuideDir("boletin-oficial-del-estado")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);

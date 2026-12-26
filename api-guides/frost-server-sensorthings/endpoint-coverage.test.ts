@@ -17,21 +17,21 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "frost-server-sensorthings";
 const DOMAIN = "airquality-frost.k8s.ilt-dmz.iosb.fraunhofer.de";
 
-// ── Per-recipe fetch helper (bootstrap shared via createFetchOp; pacing stays here) ──
+// ── Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; pacing stays here) ──
 
 // Fraunhofer's public research instance has no published anonymous rate
 // limit; a small delay keeps the 42-op live sweep polite.
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const _fetch = createFetchOp(DOMAIN);
+const _fetch = createResolveOpFn(DOMAIN);
 
 async function fetchOp(
 	guidesDir: string,
@@ -60,7 +60,7 @@ const OBSERVATION = 1;
 describe("FROST-Server recipe parses", () => {
 	it(
 		"parses cleanly with the quoted-bracket pagination block and all 42 ops",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -103,7 +103,7 @@ describe("FROST-Server recipe parses", () => {
 describe("FROST-Server live integration smoke", () => {
 	itWhen(
 		"listThings fetches a first page with the numeric @iot.count as serverTotal",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listThings", {
 				$top: 10,
 			})) as { items: Record<string, unknown>[]; serverTotal?: number };
@@ -125,7 +125,7 @@ describe("FROST-Server live integration smoke", () => {
 
 	itWhen(
 		"listThings gatherAll walks past page 1 via ['@iot.nextLink'] (dotted-key proof)",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const { setUserGuidesDir, findGuidesByDomain } = await import(
 				"pi-lean-host/core/guide-store.js"
 			);
@@ -138,7 +138,7 @@ describe("FROST-Server live integration smoke", () => {
 				op,
 				{ $top: 10 },
 				match.guide,
-				{ gatherAll: true, gatherAllMax: 25 },
+				{ gatherAll: true, gatherAllMax: 25, fresh: true },
 			)) as {
 				items: unknown[];
 				totalFetched: number;
@@ -166,7 +166,7 @@ describe("FROST-Server live integration smoke", () => {
 
 	itWhen(
 		"passthrough forwards OData query options ($filter) onto the wire",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listThings", {
 				$filter: "properties/countryCode eq 'DE'",
 				$top: 5,
@@ -187,7 +187,7 @@ describe("FROST-Server live integration smoke", () => {
 describe("FROST-Server Group A — entity sets", () => {
 	itWhen(
 		"listDatastreams paginates with a numeric serverTotal",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listDatastreams", {
 				$top: 3,
 			})) as { items: unknown[]; serverTotal?: number };
@@ -200,7 +200,7 @@ describe("FROST-Server Group A — entity sets", () => {
 
 	itWhen(
 		"listLocations returns station locations with GeoJSON points",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listLocations", {
 				$top: 2,
 			})) as {
@@ -215,7 +215,7 @@ describe("FROST-Server Group A — entity sets", () => {
 
 	itWhen(
 		"listSensors returns sensor descriptions",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listSensors", {
 				$top: 2,
 			})) as { items: { name?: unknown; metadata?: unknown }[] };
@@ -227,7 +227,7 @@ describe("FROST-Server Group A — entity sets", () => {
 
 	itWhen(
 		"listObservedProperties returns the pollutant vocabulary",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listObservedProperties", {
 				$top: 2,
 			})) as { items: { name?: unknown; definition?: unknown }[] };
@@ -239,7 +239,7 @@ describe("FROST-Server Group A — entity sets", () => {
 
 	itWhen(
 		"listFeaturesOfInterest returns sampled features",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listFeaturesOfInterest", {
 				$top: 2,
 			})) as { items: { feature?: { type?: string } }[] };
@@ -251,7 +251,7 @@ describe("FROST-Server Group A — entity sets", () => {
 
 	itWhen(
 		"listHistoricalLocations paginates",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listHistoricalLocations", {
 				$top: 2,
 			})) as { items: { time?: unknown }[] };
@@ -263,7 +263,7 @@ describe("FROST-Server Group A — entity sets", () => {
 
 	itWhen(
 		"listMultiDatastreams paginates the v1.1 extension set",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listMultiDatastreams", {
 				$top: 2,
 			})) as { items: unknown[]; serverTotal?: number };
@@ -275,7 +275,7 @@ describe("FROST-Server Group A — entity sets", () => {
 
 	itWhen(
 		"listObservations returns measurements with phenomenonTime + result",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listObservations", {
 				$top: 3,
 			})) as { items: { phenomenonTime?: unknown; result?: unknown }[] };
@@ -294,7 +294,7 @@ describe("FROST-Server Group A — entity sets", () => {
 describe("FROST-Server Group B — single entities", () => {
 	itWhen(
 		"getThing returns one station with its properties bag",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getThing", {
 				thingId: String(THING),
 			})) as { data: { "@iot.id"?: number; properties?: unknown } };
@@ -306,7 +306,7 @@ describe("FROST-Server Group B — single entities", () => {
 
 	itWhen(
 		"getDatastream returns unitOfMeasurement + observedArea",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getDatastream", {
 				datastreamId: String(DATASTREAM),
 			})) as { data: { unitOfMeasurement?: unknown } };
@@ -317,7 +317,7 @@ describe("FROST-Server Group B — single entities", () => {
 
 	itWhen(
 		"getLocation returns the GeoJSON location",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getLocation", {
 				locationId: String(LOCATION),
 			})) as { data: { location?: { type?: string } } };
@@ -328,7 +328,7 @@ describe("FROST-Server Group B — single entities", () => {
 
 	itWhen(
 		"getSensor returns the sensor description",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getSensor", {
 				sensorId: String(SENSOR),
 			})) as { data: { "@iot.id"?: number } };
@@ -339,7 +339,7 @@ describe("FROST-Server Group B — single entities", () => {
 
 	itWhen(
 		"getObservedProperty returns the pollutant definition",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getObservedProperty", {
 				observedPropertyId: String(OBSERVED_PROPERTY),
 			})) as { data: { definition?: unknown } };
@@ -350,7 +350,7 @@ describe("FROST-Server Group B — single entities", () => {
 
 	itWhen(
 		"getFeatureOfInterest returns the sampled feature",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getFeatureOfInterest", {
 				featureOfInterestId: String(FEATURE_OF_INTEREST),
 			})) as { data: { "@iot.id"?: number } };
@@ -361,7 +361,7 @@ describe("FROST-Server Group B — single entities", () => {
 
 	itWhen(
 		"getHistoricalLocation returns the historical link",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getHistoricalLocation", {
 				historicalLocationId: String(HISTORICAL_LOCATION),
 			})) as { data: { time?: unknown } };
@@ -372,7 +372,7 @@ describe("FROST-Server Group B — single entities", () => {
 
 	itWhen(
 		"getMultiDatastream returns multiObservationDataTypes",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getMultiDatastream", {
 				multiDatastreamId: String(MULTIDATASTREAM),
 			})) as { data: { multiObservationDataTypes?: unknown[] } };
@@ -383,7 +383,7 @@ describe("FROST-Server Group B — single entities", () => {
 
 	itWhen(
 		"getObservation returns the measurement",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getObservation", {
 				observationId: String(OBSERVATION),
 			})) as { data: { result?: unknown } };
@@ -400,7 +400,7 @@ describe("FROST-Server Group B — single entities", () => {
 describe("FROST-Server Group C — collection navigations", () => {
 	itWhen(
 		"listThingDatastreams paginates a Thing's datastreams",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listThingDatastreams", {
 				thingId: String(THING),
 			})) as { items: unknown[]; serverTotal?: number };
@@ -412,7 +412,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listThingMultiDatastreams paginates a Thing's multidatastreams",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listThingMultiDatastreams", {
 				thingId: String(THING),
 			})) as { items: unknown[]; serverTotal?: number };
@@ -424,7 +424,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listThingLocations returns the Thing's locations",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listThingLocations", {
 				thingId: String(THING),
 			})) as { items: { location?: { type?: string } }[] };
@@ -436,7 +436,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listThingHistoricalLocations paginates the Thing's history",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listThingHistoricalLocations", {
 				thingId: String(THING),
 			})) as { items: unknown[]; serverTotal?: number };
@@ -448,7 +448,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listLocationThings resolves the Thing at a Location",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listLocationThings", {
 				locationId: String(LOCATION),
 			})) as { items: { "@iot.id"?: number }[] };
@@ -460,7 +460,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listLocationHistoricalLocations paginates the Location's history",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listLocationHistoricalLocations",
@@ -474,7 +474,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listHistoricalLocationLocations resolves the Location(s) of a HistoricalLocation",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listHistoricalLocationLocations",
@@ -487,7 +487,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listDatastreamObservations paginates the time series with a serverTotal",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listDatastreamObservations", {
 				datastreamId: String(DATASTREAM),
 				$top: 5,
@@ -502,7 +502,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listSensorDatastreams resolves the Sensor's datastreams",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listSensorDatastreams", {
 				sensorId: String(SENSOR),
 			})) as { items: unknown[] };
@@ -513,7 +513,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listSensorMultiDatastreams paginates the Sensor's multidatastreams",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listSensorMultiDatastreams", {
 				sensorId: String(SENSOR),
 			})) as { items: unknown[]; serverTotal?: number };
@@ -525,7 +525,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listObservedPropertyDatastreams paginates the pollutant's datastreams",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listObservedPropertyDatastreams",
@@ -540,7 +540,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listObservedPropertyMultiDatastreams paginates the pollutant's multidatastreams",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listObservedPropertyMultiDatastreams",
@@ -554,7 +554,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listFeatureOfInterestObservations paginates the feature's observations",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listFeatureOfInterestObservations",
@@ -568,7 +568,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listMultiDatastreamObservations paginates the multidatastream's observations",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listMultiDatastreamObservations",
@@ -582,7 +582,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 
 	itWhen(
 		"listMultiDatastreamObservedProperties resolves the measured properties",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"listMultiDatastreamObservedProperties",
@@ -601,7 +601,7 @@ describe("FROST-Server Group C — collection navigations", () => {
 describe("FROST-Server Group D — single-entity navigations", () => {
 	itWhen(
 		"getHistoricalLocationThing resolves the Thing",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getHistoricalLocationThing", {
 				historicalLocationId: String(HISTORICAL_LOCATION),
 			})) as { data: { "@iot.id"?: number } };
@@ -612,7 +612,7 @@ describe("FROST-Server Group D — single-entity navigations", () => {
 
 	itWhen(
 		"getDatastreamThing resolves the Thing",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getDatastreamThing", {
 				datastreamId: String(DATASTREAM),
 			})) as { data: { "@iot.id"?: number } };
@@ -624,7 +624,7 @@ describe("FROST-Server Group D — single-entity navigations", () => {
 
 	itWhen(
 		"getDatastreamSensor resolves the Sensor",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getDatastreamSensor", {
 				datastreamId: String(DATASTREAM),
 			})) as { data: { "@iot.id"?: number } };
@@ -635,7 +635,7 @@ describe("FROST-Server Group D — single-entity navigations", () => {
 
 	itWhen(
 		"getDatastreamObservedProperty resolves the ObservedProperty",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"getDatastreamObservedProperty",
@@ -650,7 +650,7 @@ describe("FROST-Server Group D — single-entity navigations", () => {
 
 	itWhen(
 		"getMultiDatastreamThing resolves the Thing",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getMultiDatastreamThing", {
 				multiDatastreamId: String(MULTIDATASTREAM),
 			})) as { data: { "@iot.id"?: number } };
@@ -661,7 +661,7 @@ describe("FROST-Server Group D — single-entity navigations", () => {
 
 	itWhen(
 		"getMultiDatastreamSensor resolves the Sensor",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getMultiDatastreamSensor", {
 				multiDatastreamId: String(MULTIDATASTREAM),
 			})) as { data: { "@iot.id"?: number } };
@@ -672,7 +672,7 @@ describe("FROST-Server Group D — single-entity navigations", () => {
 
 	itWhen(
 		"getObservationDatastream resolves the parent Datastream",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getObservationDatastream", {
 				observationId: String(OBSERVATION),
 			})) as { data: { "@iot.id"?: number } };
@@ -683,7 +683,7 @@ describe("FROST-Server Group D — single-entity navigations", () => {
 
 	itWhen(
 		"getObservationFeatureOfInterest resolves the sampled feature",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(
 				guidesDir,
 				"getObservationFeatureOfInterest",
@@ -702,7 +702,7 @@ describe("FROST-Server Group D — single-entity navigations", () => {
 describe("FROST-Server Group E — raw value", () => {
 	itWhen(
 		"getObservationRawResult returns the bare measurement number",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getObservationRawResult", {
 				datastreamId: String(DATASTREAM),
 				observationId: String(OBSERVATION),

@@ -13,16 +13,16 @@
 
 import { describe, expect } from "vitest";
 import {
-	createFetchOp,
+	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DOMAIN = "gitlab.com";
 
-// Per-recipe fetch helper (bootstrap shared via createFetchOp; no wrapper —
+// Per-recipe fetch helper (resolve-op pipeline shared via createResolveOpFn; no wrapper —
 // GitLab needs no pacing/retry/auth overlay, and each test issues 1 request).
-const fetchOp = createFetchOp(DOMAIN);
+const fetchOp = createResolveOpFn(DOMAIN);
 
 // Stable public GitLab.com targets (gitlab-org/gitlab, id 278964).
 const PROJECT_ID = 278964;
@@ -32,51 +32,6 @@ const ISSUE_IID = 612320; // a real issue iid in gitlab-org/gitlab (permanent)
 // counts drift on GitLab.com; the assertion only requires >1 page.
 const DRAIN_SEARCH = "python-docx";
 
-// ── Authenticated helpers (inject the stored PAT header; used by the users family) ──
-
-/** Resolve the stored key-injected header auth for a live call against the guide. */
-async function authFor(guidesDir: string) {
-	const { resolveSecretHeaders } = await import("pi-lean-host/core/auth.js");
-	const { setUserGuidesDir, findGuidesByDomain } = await import(
-		"pi-lean-host/core/guide-store.js"
-	);
-	setUserGuidesDir(guidesDir);
-	const match = findGuidesByDomain(DOMAIN).find(({ guide }) =>
-		guide.operations.some((o) => o.name === "getAuthenticatedUser"),
-	)!;
-	const res = resolveSecretHeaders(match.guide.auth, DOMAIN);
-	expect(res.absentRequired).toEqual([]);
-	expect(res.headers["Authorization"]).toBeTruthy();
-	expect(res.headers["Authorization"]!.startsWith("Bearer ")).toBe(true);
-	return {
-		guide: match.guide,
-		authHeaders: res.headers,
-		secretHeaderNames: new Set(["Authorization"]),
-	};
-}
-
-async function runRestGet(
-	guidesDir: string,
-	opName: string,
-	params: Record<string, unknown>,
-) {
-	const { restGet } = await import("pi-lean-host/core/helpers.js");
-	const { guide, ...auth } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === opName)!;
-	return restGet(guide.apiHost, op, params, guide, auth);
-}
-
-async function runPaginate(
-	guidesDir: string,
-	opName: string,
-	params: Record<string, unknown>,
-) {
-	const { paginate } = await import("pi-lean-host/core/helpers.js");
-	const { guide, ...auth } = await authFor(guidesDir);
-	const op = guide.operations.find((o) => o.name === opName)!;
-	return paginate(guide.apiHost, op, params, guide, auth);
-}
-
 /** Run a live users op; return {ok, result|msg}. A scope-denied 403 is a valid outcome. */
 async function runUsersOp(
 	guidesDir: string,
@@ -84,12 +39,7 @@ async function runUsersOp(
 	params: Record<string, unknown>,
 ): Promise<{ ok: boolean; result?: unknown; msg?: string }> {
 	try {
-		const { guide } = await authFor(guidesDir);
-		const op = guide.operations.find((o) => o.name === opName)!;
-		const result =
-			op.via === "paginate"
-				? await runPaginate(guidesDir, opName, params)
-				: await runRestGet(guidesDir, opName, params);
+		const result = await fetchOp(guidesDir, opName, params);
 		return { ok: true, result };
 	} catch (e) {
 		return { ok: false, msg: String((e as Error)?.message ?? e) };
@@ -99,7 +49,7 @@ async function runUsersOp(
 describe("GitLab live integration smoke", () => {
 	itWhen(
 		"parses and loads the GitLab recipe from a temp user dir",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const { loadApiGuidesFromDir } = await import(
 				"pi-lean-host/core/guide-catalog.js"
 			);
@@ -109,10 +59,19 @@ describe("GitLab live integration smoke", () => {
 
 			const guide = loaded.guides["gitlab"]!;
 			expect(guide.apiHost).toBe("https://gitlab.com");
-			expect(guide.auth.kind).toBe("static-key");
+			if (guide.auth.kind !== "static-key") {
+				throw new Error("expected static-key auth");
+			}
 			expect(guide.auth.secretRefs).toEqual({
 				Authorization: { secret: "api_key", prefix: "Bearer ", optional: true },
 			});
+			const { resolveSecretHeaders } = await import(
+				"pi-lean-host/core/auth.js"
+			);
+			const auth = resolveSecretHeaders(guide.auth, DOMAIN);
+			expect(auth.absentRequired).toEqual([]);
+			expect(auth.headers["Authorization"]).toBeTruthy();
+			expect(auth.headers["Authorization"]!.startsWith("Bearer ")).toBe(true);
 			for (const op of guide.operations) {
 				expect(op.params["Authorization"]).toBeUndefined();
 			}
@@ -122,7 +81,7 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"listProjects fetches a root-array first page with page=1 (1-based)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listProjects", {
 				search: DRAIN_SEARCH,
 			})) as { items: Record<string, unknown>[]; urls: string[] };
@@ -140,19 +99,11 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"listProjects gatherAll drains to empty past the last page (B2 proof)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
-			const { setUserGuidesDir, findGuidesByDomain } = await import(
-				"pi-lean-host/core/guide-store.js"
-			);
-			const { paginate } = await import("pi-lean-host/core/helpers.js");
-			setUserGuidesDir(guidesDir);
-			const match = findGuidesByDomain(DOMAIN)[0]!;
-			const op = match.guide.operations.find((o) => o.name === "listProjects")!;
-			const result = (await paginate(
-				match.guide.apiHost,
-				op,
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
+			const result = (await fetchOp(
+				guidesDir,
+				"listProjects",
 				{ search: DRAIN_SEARCH },
-				match.guide,
 				{ gatherAll: true },
 			)) as { items: unknown[]; totalFetched: number; pages: number };
 			// More than one page collected (pageSize 10 → needs ≥11 results),
@@ -168,7 +119,7 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"getProject returns a single project object by id",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getProject", {
 				id: PROJECT_ID,
 			})) as { data: Record<string, unknown> };
@@ -181,7 +132,7 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"listProjectIssues lists a public project's issues as a root array",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "listProjectIssues", {
 				id: PROJECT_ID,
 				state: "opened",
@@ -196,7 +147,7 @@ describe("GitLab live integration smoke", () => {
 
 	itWhen(
 		"getIssue returns a single issue by project id and iid",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const result = (await fetchOp(guidesDir, "getIssue", {
 				id: PROJECT_ID,
 				issue_iid: ISSUE_IID,
@@ -212,7 +163,7 @@ describe("GitLab live integration smoke", () => {
 describe("GitLab (authenticated) — users family", () => {
 	itWhen(
 		"getAuthenticatedUser returns the token's user (or documented user-scope 403)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const { ok, result, msg } = await runUsersOp(
 				guidesDir,
 				"getAuthenticatedUser",
@@ -231,7 +182,7 @@ describe("GitLab (authenticated) — users family", () => {
 
 	itWhen(
 		"listUsers returns users (or documented user-scope 403)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const { ok, result, msg } = await runUsersOp(guidesDir, "listUsers", {
 				username: "octocat",
 			});
@@ -247,7 +198,7 @@ describe("GitLab (authenticated) — users family", () => {
 
 	itWhen(
 		"getUser returns a user by id (or documented user-scope 403)",
-		withTempDirs("gitlab")(async ({ guidesDir }) => {
+		withTempGuideDir("gitlab")(async ({ guidesDir }) => {
 			const { ok, result, msg } = await runUsersOp(guidesDir, "getUser", {
 				id: 1,
 			});

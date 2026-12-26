@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createResolveOpFn,
 	itWhen,
-	withTempDirs,
+	withTempGuideDir,
 } from "../_shared/test-harness.js";
 
 const DIR = "telegram-bot-api";
@@ -183,7 +183,7 @@ describe("Telegram Bot API recipe", () => {
 
 	itWhen(
 		"update methods: getUpdates + getWebhookInfo return the ok envelope",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const token = await rawToken(guidesDir);
 
 			const u = await runOp(guidesDir, "getUpdates");
@@ -199,7 +199,7 @@ describe("Telegram Bot API recipe", () => {
 
 	itWhen(
 		"user + chat introspection methods return the ok envelope",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const token = await rawToken(guidesDir);
 
 			const me = await runOp(guidesDir, "getMe");
@@ -235,7 +235,7 @@ describe("Telegram Bot API recipe", () => {
 
 	itWhen(
 		"getFile resolves a live sticker file_id; sticker + emoji reads return the ok envelope",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const token = await rawToken(guidesDir);
 
 			const ss = await runOp(guidesDir, "getStickerSet", {
@@ -264,7 +264,7 @@ describe("Telegram Bot API recipe", () => {
 
 	itWhen(
 		"bot configuration reads return the ok envelope",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const token = await rawToken(guidesDir);
 			for (const name of [
 				"getForumTopicIconStickers",
@@ -287,7 +287,7 @@ describe("Telegram Bot API recipe", () => {
 
 	itWhen(
 		"entitlement-gated ops surface the documented ok:false envelope, token still redacted",
-		withTempDirs(DIR)(async ({ guidesDir }) => {
+		withTempGuideDir(DIR)(async ({ guidesDir }) => {
 			const token = await rawToken(guidesDir);
 			// These are data/entitlement-gated for this bot (see the coverage
 			// plan): no personal channel on the profile, boosts don't apply to
