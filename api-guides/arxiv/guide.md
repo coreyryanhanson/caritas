@@ -12,7 +12,7 @@ auth:
 responseShape:
   format: xml
   charset: utf-8
-verified: "2026-12-06"
+verified: "2026-12-26"
 docs: https://info.arxiv.org/help/api/user-manual.html
 operations:
   - name: search
